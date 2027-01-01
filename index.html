@@ -7,7 +7,7 @@
 <meta name="description" content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
 <meta name="author" content="Nethaneel Edwards">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#120a1f">
+<meta name="theme-color" content="#05080f">
 <meta property="og:type" content="article">
 <meta property="og:title" content="METAMEM: How I Gave My Agent Unbounded Memory">
 <meta property="og:description" content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="METAMEM: How I Gave My Agent Unbounded Memory">
 <meta name="twitter:description" content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/site.css">
 <script src="assets/site.js" defer></script>
@@ -32,8 +32,8 @@
 </aside>
 <main id="top">
 <header class="hero">
-<div class="hero-card">
-<span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+<div class="hero-card bracketed">
+<canvas class="hero-grid" aria-hidden="true"></canvas>
 <p class="hud meta"><span class="who"><em>Author: Nethaneel Edwards</em></span><span class="stats">35 min read · 8 sections</span></p>
 <h1 id="title">METAMEM: How I Gave My Agent Unbounded Memory</h1>
 <blockquote class="epigraph"><p><em>&quot;Be vewy, vewy quiet, I'm hunting wabbits.&quot; - Elmer Fudd</em></p></blockquote>
@@ -96,7 +96,7 @@
 </ul>
 </li>
 </ul>
-<figure class="code"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="kd">record</span> <span class="nc">Record</span><span class="p">(</span>
+<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="kd">record</span> <span class="nc">Record</span><span class="p">(</span>
 <span class="w">    </span><span class="n">String</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w">              </span><span class="c1">// stable, derived from the content and its origin</span>
 <span class="w">    </span><span class="n">String</span><span class="w"> </span><span class="n">topicKey</span><span class="p">,</span><span class="w">        </span><span class="c1">// dotted path; branches end in .alt_N</span>
 <span class="w">    </span><span class="n">Set</span><span class="o">&lt;</span><span class="n">String</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tags</span><span class="p">,</span><span class="w">       </span><span class="c1">// sorted, lowercase</span>
@@ -127,7 +127,7 @@
 </ul>
 <h3 id="offload"><a class="anchor" href="#offload" aria-label="Link to this section">#</a>Offload</h3>
 <p>When the span of a conversation gets too long, we fold it into a summary. A long time ago, I mentioned to my sister, and even at tech talks, that I believe all problems can be solved to some degree with a graph, and now it's come full circle again. The write path for offloading uses a semantic hierarchy for creating what I essentially call shards of memory. It breaks the conversation up at the paragraph and line boundaries first, then sentences, then words. We then measure per chunk, how much the summary lost. Loss is comprised of a <em>semantic term</em> and a <em>literal/entity term</em>. How much meaning was lost? How much text was lost?</p>
-<figure class="code"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="kt">boolean</span><span class="w"> </span><span class="nf">keep</span><span class="p">(</span><span class="n">Chunk</span><span class="w"> </span><span class="n">chunk</span><span class="p">,</span><span class="w"> </span><span class="n">Summary</span><span class="w"> </span><span class="n">summary</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="kt">boolean</span><span class="w"> </span><span class="nf">keep</span><span class="p">(</span><span class="n">Chunk</span><span class="w"> </span><span class="n">chunk</span><span class="p">,</span><span class="w"> </span><span class="n">Summary</span><span class="w"> </span><span class="n">summary</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="c1">// How well does the best-matching summary sentence cover the chunk?</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">sim</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">max</span><span class="p">(</span><span class="n">cosine</span><span class="p">(</span><span class="n">chunk</span><span class="p">.</span><span class="na">vector</span><span class="p">(),</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="n">in</span><span class="w"> </span><span class="n">summary</span><span class="p">.</span><span class="na">sentenceVectors</span><span class="p">());</span>
 <span class="w">  </span><span class="c1">// How many identifiers, numbers, URLs and names are missing from the summary?</span>
@@ -154,7 +154,7 @@
 <p>Only the records that are actually injected are counted as retrieved allowing us to keep the usage statistics honest (this is needed for time based eviction).</p>
 </li>
 </ul>
-<figure class="code"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="n">List</span><span class="o">&lt;</span><span class="n">Record</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">recall</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">query</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Pointer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pointers</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="n">List</span><span class="o">&lt;</span><span class="n">Record</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">recall</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">query</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Pointer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pointers</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Record</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ArrayList</span><span class="o">&lt;&gt;</span><span class="p">();</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Pointer</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">pointers</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="k">instanceof</span><span class="w"> </span><span class="n">Pointer</span><span class="p">.</span><span class="na">Index</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">hits</span><span class="p">.</span><span class="na">add</span><span class="p">(</span><span class="n">store</span><span class="p">.</span><span class="na">get</span><span class="p">(</span><span class="n">i</span><span class="p">.</span><span class="na">recordId</span><span class="p">()));</span><span class="w"> </span><span class="c1">// deterministic</span>
@@ -176,7 +176,7 @@
 <li>Dense routing is only used in Pass 2 as mentioned earlier. It selects segments whose sub-centroids have a cosine similarity above a floor when compared with the query and it tries to always include a minimum number of the best ones.</li>
 </ul>
 <p>Recall works in a <em>map-and-reduce</em> style in that each selected segment and the hot tier are searched independently, the results are merged via reciprocal rank fusion and then they are packed taking into consideration the token budget.</p>
-<figure class="code"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="n">Set</span><span class="o">&lt;</span><span class="n">Segment</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">route</span><span class="p">(</span><span class="n">Query</span><span class="w"> </span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Pointer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pointers</span><span class="p">,</span><span class="w"> </span><span class="n">Catalog</span><span class="w"> </span><span class="n">catalog</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="n">Set</span><span class="o">&lt;</span><span class="n">Segment</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">route</span><span class="p">(</span><span class="n">Query</span><span class="w"> </span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Pointer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pointers</span><span class="p">,</span><span class="w"> </span><span class="n">Catalog</span><span class="w"> </span><span class="n">catalog</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="n">Set</span><span class="o">&lt;</span><span class="n">Segment</span><span class="o">&gt;</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">HashSet</span><span class="o">&lt;&gt;</span><span class="p">();</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Pointer</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">pointers</span><span class="p">)</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="na">addAll</span><span class="p">(</span><span class="n">catalog</span><span class="p">.</span><span class="na">segmentsOf</span><span class="p">(</span><span class="n">p</span><span class="p">));</span><span class="w">       </span><span class="c1">// exact</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Segment</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">catalog</span><span class="p">.</span><span class="na">segments</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
@@ -203,7 +203,7 @@
 <li>The feed must be append-only. Earlier content is never rewritten while a read is open. This allows us to maximize on the already cached prefix. You see, we shouldn't sacrifice speed just for the benefit of granularity. Chunking doesn't cost any more than reading the whole document so we simply use the chunk size to pave the way. This is achieved by creating a semantic map essentially before taking a step forward. We segment, index, then stage the index - this is what I meant by &quot;<em>an agent doesn't need to know everything - it just has to know how to find what it needs</em>&quot;. Pruning must be held as long as a read is open. When the window budget forces a cut, it requests the whole read at once, so that way there is only one cache break per request, not per step of the model.</li>
 <li>Dynamic chunk sizing: Chunk size is determined by time to first token not by throughput. It is the largest size whose median time to first token, appending to a warm cached prefix (reusing the KV cache so I don't have to keep recomputing it), remains under a 2-second threshold. These values come from the desired SLO that I was seeking for my own localized agent. The sizes are calculated as multiples of the server's batch size and implemented as configured or default values.</li>
 </ul>
-<figure class="code"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="kt">int</span><span class="w"> </span><span class="nf">chooseChunkTokens</span><span class="p">(</span><span class="n">PrefillMeter</span><span class="w"> </span><span class="n">meter</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">targetTtftMs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="kt">int</span><span class="w"> </span><span class="nf">chooseChunkTokens</span><span class="p">(</span><span class="n">PrefillMeter</span><span class="w"> </span><span class="n">meter</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">targetTtftMs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">best</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DEFAULT_TOKENS</span><span class="p">;</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BATCH</span><span class="p">;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">MAX_MULTIPLE</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">BATCH</span><span class="p">;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">BATCH</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">ttft</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">median</span><span class="p">(</span><span class="n">meter</span><span class="p">.</span><span class="na">measureAppend</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">REPEATS</span><span class="p">));</span><span class="w"> </span><span class="c1">// warm cached prefix</span>
@@ -254,7 +254,7 @@
 <li><strong>Procedure</strong>. The flat store is the reference. I built each tiered configuration by copying the flat store with a verified migration tool, then queried it with the same probes through the same retrieval code and default thresholds. Between runs I fixed the defects found in the previous run in the prototype and repeated the comparison. So the first table is a sequence of before-and-after steps, not independent trials.</li>
 </ul>
 <h3 id="results-tiered-store-against-a-flat-store"><a class="anchor" href="#results-tiered-store-against-a-flat-store" aria-label="Link to this section">#</a>Results: tiered store against a flat store</h3>
-<figure class="tbl" id="table-1"><figcaption>Table 1. Tiered against flat, across four successive runs (48 probes, 7,686 records).</figcaption><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 1. Tiered against flat, across four successive runs (48 probes, 7,686 records)."><table>
+<figure class="tbl" id="table-1"><figcaption>Table 1. Tiered against flat, across four successive runs (48 probes, 7,686 records).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 1. Tiered against flat, across four successive runs (48 probes, 7,686 records)."><table>
 <thead>
 <tr>
 <th>Run</th>
@@ -299,7 +299,7 @@
 <td>0 of 48</td>
 </tr>
 </tbody>
-</table></div></figure>
+</table></div></div></figure>
 <p><strong>Addressing stale ephemeral records and deterministic tie-ordering turned out to be the key to fixing retrieval discrepancies between my flat and tiered prototypes.</strong></p>
 <ul>
 <li><strong>Initial Baseline:</strong> My first run hit a wall with cache eviction in the flat store (it evicted ~50% of live records), causing low overlap across both configurations.</li>
@@ -325,7 +325,7 @@
 <li><strong>Score Alignment:</strong> Once I excluded stale cold records upfront, score matches aligned within 1e-14, showing me that both routing and stale exclusion are strictly necessary to maintain recall fidelity.</li>
 </ul>
 <h3 id="routing-threshold"><a class="anchor" href="#routing-threshold" aria-label="Link to this section">#</a>Routing Threshold</h3>
-<figure class="tbl" id="table-2"><figcaption>Table 2. Lexical routing threshold sweep, before the tie fix (48 probes, 7,686 records).</figcaption><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 2. Lexical routing threshold sweep, before the tie fix (48 probes, 7,686 records)."><table>
+<figure class="tbl" id="table-2"><figcaption>Table 2. Lexical routing threshold sweep, before the tie fix (48 probes, 7,686 records).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 2. Lexical routing threshold sweep, before the tie fix (48 probes, 7,686 records)."><table>
 <thead>
 <tr>
 <th>Routing IDF threshold</th>
@@ -360,11 +360,11 @@
 <td>14.73</td>
 </tr>
 </tbody>
-</table></div></figure>
+</table></div></div></figure>
 <p>Lowering the threshold gave small, unpredictable gains in lexical overlap. At a threshold of zero, the remaining gap was neither routing nor scoring. The three worst probes had exact BM25 ties across their top-10, and different subsets of the tied records came back between runs, even for identical query text. Since a deterministic order fixes this at the default setting, I kept the default.</p>
 <h3 id="write-amplification-with-pointer-stubs"><a class="anchor" href="#write-amplification-with-pointer-stubs" aria-label="Link to this section">#</a>Write Amplification with Pointer Stubs</h3>
 <p>When old tool results are pruned and offloaded to memory, the pruned content is stubbed with its exact pointer and each body is written once, keyed by its content. Before this, the stateless pruner re-offloaded the same stale results on every model call.</p>
-<figure class="tbl" id="table-3"><figcaption>Table 3. Write amplification in one long tool loop (a 150-call turn over a 55 MB store).</figcaption><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 3. Write amplification in one long tool loop (a 150-call turn over a 55 MB store)."><table>
+<figure class="tbl" id="table-3"><figcaption>Table 3. Write amplification in one long tool loop (a 150-call turn over a 55 MB store).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 3. Write amplification in one long tool loop (a 150-call turn over a 55 MB store)."><table>
 <thead>
 <tr>
 <th>Measure</th>
@@ -384,10 +384,10 @@
 <td>about 13 ms (same as an empty store)</td>
 </tr>
 </tbody>
-</table></div></figure>
+</table></div></div></figure>
 <p>The cost fell to the level of an empty store because there is nothing left to write. The pointer in the stub also lets the model fetch the pruned content by id instead of re-running the tool.</p>
 <h3 id="chunk-size-and-time-to-first-token"><a class="anchor" href="#chunk-size-and-time-to-first-token" aria-label="Link to this section">#</a>Chunk Size and Time to First Token</h3>
-<figure class="tbl" id="table-4"><figcaption>Table 4. Cold prefill time for one appended chunk against chunk size.</figcaption><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 4. Cold prefill time for one appended chunk against chunk size."><table>
+<figure class="tbl" id="table-4"><figcaption>Table 4. Cold prefill time for one appended chunk against chunk size.</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 4. Cold prefill time for one appended chunk against chunk size."><table>
 <thead>
 <tr>
 <th>Chunk size (tokens)</th>
@@ -412,11 +412,11 @@
 <td>1,159 tokens/s</td>
 </tr>
 </tbody>
-</table></div></figure>
+</table></div></div></figure>
 <p>Time to first token grows almost linearly with chunk size, while throughput improves only slowly, so the largest chunk is not the best one. With a 2 s target, the probe picks 2,048 tokens on this hardware. The same prototype logged what a prompt-cache miss costs: re-reading a 49k-token prompt from scratch took about 45 s. That is why append-only feeding matters.</p>
 <h3 id="keeping-the-working-set"><a class="anchor" href="#keeping-the-working-set" aria-label="Link to this section">#</a>Keeping the Working Set</h3>
 <p>I replayed the recorded 178-call session through the pruner and compared age-only pruning with a rule that identifies reads by file and range, marks reads superseded or stale, and keeps the files currently in use verbatim. The replay removes re-reads the model would not have made. Token counts are estimated at four characters per token.</p>
-<figure class="tbl" id="table-5"><figcaption>Table 5. Replay of one recorded session, same intents (estimated tokens).</figcaption><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 5. Replay of one recorded session, same intents (estimated tokens)."><table>
+<figure class="tbl" id="table-5"><figcaption>Table 5. Replay of one recorded session, same intents (estimated tokens).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 5. Replay of one recorded session, same intents (estimated tokens)."><table>
 <thead>
 <tr>
 <th>Measure</th>
@@ -461,7 +461,7 @@
 <td>31</td>
 </tr>
 </tbody>
-</table></div></figure>
+</table></div></div></figure>
 <p>The working-set rule cut model calls by 12.5 percent, total tokens by 7 percent and prefill by 10 percent, and it reduced forced re-reads from 32 to 10. The price was a larger average request (about 550 tokens more) and a larger peak (about 1.8k tokens more). The optimal working set on my hardware lies between 4,500 and 6,000 tokens. Any less and we re-read too often; any more and the extra context costs more than the re-reads save.</p>
 <h3 id="learning-a-document"><a class="anchor" href="#learning-a-document" aria-label="Link to this section">#</a>Learning a Document</h3>
 <p>I checked the document lane end to end with an illustrated book. The agent learned it in 24 parts and reported its progress part by part. In a new conversation that shared no context with the first, it recalled passages from the book, and the stored description of an embedded image matched the real picture and an unseen image was reported as unseen.</p>
@@ -481,7 +481,7 @@
 <li><strong>Inter-character separation</strong> is an embedding distance between different characters' lines, so higher means the voices are further apart.</li>
 <li>The <em>canon contradiction rate</em> (the share of lines that contradict established story facts) was 0% in every run across all models and variants (0 of 1,452 lines), so it is not shown in the table. A second judge flagged 5.8% of those lines as contradictions, which suggests the primary check under-detects them; I treat contradiction as unmeasured rather than absent. All results are weighted by line count across runs.</li>
 </ul>
-<figure class="tbl" id="table-6"><figcaption>Table 6. Several characters on one director, by variant (small Gemma 4 model, four chapters, 12 runs per variant, line-weighted).</figcaption><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 6. Several characters on one director, by variant (small Gemma 4 model, four chapters, 12 runs per variant, line-weighted)."><table>
+<figure class="tbl" id="table-6"><figcaption>Table 6. Several characters on one director, by variant (small Gemma 4 model, four chapters, 12 runs per variant, line-weighted).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 6. Several characters on one director, by variant (small Gemma 4 model, four chapters, 12 runs per variant, line-weighted)."><table>
 <thead>
 <tr>
 <th>Variant</th>
@@ -516,7 +516,7 @@
 <td>0.422</td>
 </tr>
 </tbody>
-</table></div></figure>
+</table></div></div></figure>
 <p><strong>Memory partitioning produced the most significant performance improvements in my multi-character setup.</strong></p>
 <ul>
 <li><strong>Knowledge Leak Reduction:</strong> Adding memory partitioning cut the knowledge leak rate from 0.303 to 0.042, about 7.6 times fewer leaks than the baseline's 0.321 (about 15 times fewer, 0.021, once the grounding check is added).</li>
