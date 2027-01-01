@@ -1,7 +1,8 @@
-// Reading progress, active TOC lock-on, smooth mobile contents, header art is static.
+// Article pages: reading progress, active TOC lock-on, smooth mobile contents.
 (function () {
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!document.getElementById("article")) return; // Homepage and 404.
 
   // Reading progress.
   var bar = document.querySelector(".progress span");

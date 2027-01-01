@@ -1,3 +1,3 @@
-# METAMEM: How I Gave My Agent Unbounded Memory
+# Nethaneel Edwards: articles
 
-Static site hosting the long-form article by Nethaneel Edwards; GitHub Pages serves it from the `main` branch at the repository root (`index.html`, no Jekyll build).
+Static site of articles by Nethaneel Edwards (first: METAMEM at `/metamem/`). GitHub Pages serves it from the `main` branch at the repository root; no Jekyll build.
