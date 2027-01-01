@@ -1,119 +1,335 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>METAMEM: How I Gave My Agent Unbounded Memory</title>
-<meta name="description" content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
-<meta name="author" content="Nethaneel Edwards">
-<meta property="article:author" content="Nethaneel Edwards">
-<meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#05080f">
-<link rel="canonical" href="https://neeledwards.github.io/metamem/">
-<meta property="og:type" content="article">
-<meta property="og:url" content="https://neeledwards.github.io/metamem/">
-<meta property="og:title" content="METAMEM: How I Gave My Agent Unbounded Memory">
-<meta property="og:description" content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
-<meta property="og:image" content="https://neeledwards.github.io/assets/metamem/header-1792.jpg">
-<meta property="og:image:width" content="1792">
-<meta property="og:image:height" content="1008">
-<meta property="og:image:alt" content="A glowing blue network of neurons shaped like a brain, its threads reaching out across a starfield to bright gold nodes.">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="METAMEM: How I Gave My Agent Unbounded Memory">
-<meta name="twitter:description" content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
-<meta name="twitter:image" content="https://neeledwards.github.io/assets/metamem/header-1792.jpg">
-<meta name="twitter:image:alt" content="A glowing blue network of neurons shaped like a brain, its threads reaching out across a starfield to bright gold nodes.">
-<link rel="icon" href="../assets/favicon.svg?v=d519bbf7" type="image/svg+xml">
-<link rel="preload" href="../assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<style>img{max-width:100%;height:auto}.hero-art,.card-art{margin:0;overflow:hidden;aspect-ratio:21/9}.hero-art img,.card-art img{display:block;width:100%;height:100%;object-fit:cover}pre,.tbl-scroll{overflow-x:auto;max-width:100%}</style>
-<link rel="stylesheet" href="../assets/katex/katex.min.css?v=98d9f3dd">
-<link rel="stylesheet" href="../assets/site.css?v=82c0dc2d">
-<script src="../assets/site.js?v=ca4e7439" defer></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>METAMEM: How I Gave My Agent Unbounded Memory</title>
+    <meta name="description"
+        content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
+    <meta name="author" content="Nethaneel Edwards">
+    <meta property="article:author" content="Nethaneel Edwards">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#05080f">
+    <link rel="canonical" href="https://neeledwards.github.io/metamem/">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://neeledwards.github.io/metamem/">
+    <meta property="og:title" content="METAMEM: How I Gave My Agent Unbounded Memory">
+    <meta property="og:description"
+        content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
+    <meta property="og:image" content="https://neeledwards.github.io/assets/metamem/header-1792.jpg">
+    <meta property="og:image:width" content="1792">
+    <meta property="og:image:height" content="1008">
+    <meta property="og:image:alt"
+        content="A glowing blue network of neurons shaped like a brain, its threads reaching out across a starfield to bright gold nodes.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="METAMEM: How I Gave My Agent Unbounded Memory">
+    <meta name="twitter:description"
+        content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
+    <meta name="twitter:image" content="https://neeledwards.github.io/assets/metamem/header-1792.jpg">
+    <meta name="twitter:image:alt"
+        content="A glowing blue network of neurons shaped like a brain, its threads reaching out across a starfield to bright gold nodes.">
+    <link rel="icon" href="../assets/favicon.svg?v=d519bbf7" type="image/svg+xml">
+    <link rel="preload" href="../assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <style>
+        img {
+            max-width: 100%;
+            height: auto
+        }
+
+        .hero-art,
+        .card-art {
+            margin: 0;
+            overflow: hidden;
+            aspect-ratio: 21/9
+        }
+
+        .hero-art img,
+        .card-art img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+
+        pre,
+        .tbl-scroll {
+            overflow-x: auto;
+            max-width: 100%
+        }
+    </style>
+    <link rel="stylesheet" href="../assets/katex/katex.min.css?v=98d9f3dd">
+    <link rel="stylesheet" href="../assets/site.css?v=82c0dc2d">
+    <script src="../assets/site.js?v=ca4e7439" defer></script>
 </head>
+
 <body>
-<div class="progress" aria-hidden="true"><span></span></div>
-<a class="skip" href="#article">Skip to article</a>
-<div class="layout">
-<aside class="toc-side">
-<nav aria-label="Contents"><p class="hud toc-label">Contents</p>
-<ol><li><a href="#prologue"><span class="num">01</span>Prologue</a></li><li><a href="#motivation"><span class="num">02</span>Motivation</a></li><li><a href="#requirements-for-recoverable-loss"><span class="num">03</span>Requirements for Recoverable Loss</a></li><li><a href="#proposal"><span class="num">04</span>Proposal</a></li><li><a href="#detailed-design"><span class="num">05</span>Detailed Design</a><ol><li><a href="#data-model">Data Model</a></li><li><a href="#offload">Offload</a></li><li><a href="#recall">Recall</a></li><li><a href="#hot-and-cold-tiers">Hot and Cold Tiers</a></li><li><a href="#handling-large-inputs">Handling Large Inputs</a></li><li><a href="#knowledge-assimilation">Knowledge Assimilation</a></li><li><a href="#per-session-records-and-forgetting">Per-session Records and Forgetting</a></li><li><a href="#multiple-personality-order">Multiple Personality Order</a></li></ol></li><li><a href="#evaluation"><span class="num">06</span>Evaluation</a><ol><li><a href="#methodology">Methodology</a></li><li><a href="#results-tiered-store-against-a-flat-store">Results: tiered store against a flat store</a></li><li><a href="#routing-threshold">Routing Threshold</a></li><li><a href="#write-amplification-with-pointer-stubs">Write Amplification with Pointer Stubs</a></li><li><a href="#chunk-size-and-time-to-first-token">Chunk Size and Time to First Token</a></li><li><a href="#keeping-the-working-set">Keeping the Working Set</a></li><li><a href="#learning-a-document">Learning a Document</a></li><li><a href="#several-characters-with-partitioned-memory">Several Characters with Partitioned Memory</a></li></ol></li><li><a href="#discussion"><span class="num">07</span>Discussion</a><ol><li><a href="#what-the-evidence-suggests">What the Evidence Suggests</a></li><li><a href="#known-caveats">Known Caveats</a></li><li><a href="#negative-and-inconclusive-results">Negative and Inconclusive Results</a></li></ol></li><li><a href="#conclusion"><span class="num">08</span>Conclusion</a></li></ol>
-</nav>
-</aside>
-<main id="top">
-<header class="hero">
-<a class="back hud" href="../">← All articles</a>
-<div class="hero-card bracketed">
-<figure class="hero-art">
-<picture>
-<source type="image/webp" srcset="../assets/metamem/header-1024.webp 1024w, ../assets/metamem/header-1792.webp 1792w" sizes="(min-width: 1100px) 780px, 100vw">
-<img src="../assets/metamem/header-1792.jpg" srcset="../assets/metamem/header-1024.jpg 1024w, ../assets/metamem/header-1792.jpg 1792w" sizes="(min-width: 1100px) 780px, 100vw" width="1792" height="1008" alt="A glowing blue network of neurons shaped like a brain, its threads reaching out across a starfield to bright gold nodes." fetchpriority="high" decoding="async">
-</picture>
-</figure>
-<div class="hero-text">
-<p class="hud meta"><span class="who"><em>Author: Nethaneel Edwards</em></span><span class="stats"><time datetime="2026-12-31">31 Dec 2026</time> · 35 min read · 8 sections</span></p>
-<h1 id="title">METAMEM: How I Gave My Agent Unbounded Memory</h1>
-<blockquote class="epigraph"><p><em>&quot;Be vewy, vewy quiet, I'm hunting wabbits.&quot; - Elmer Fudd</em></p></blockquote>
-</div>
-</div>
-</header>
-<details class="toc-mobile">
-<summary><span class="hud">Contents</span></summary>
-<nav aria-label="Contents">
-<ol><li><a href="#prologue"><span class="num">01</span>Prologue</a></li><li><a href="#motivation"><span class="num">02</span>Motivation</a></li><li><a href="#requirements-for-recoverable-loss"><span class="num">03</span>Requirements for Recoverable Loss</a></li><li><a href="#proposal"><span class="num">04</span>Proposal</a></li><li><a href="#detailed-design"><span class="num">05</span>Detailed Design</a><ol><li><a href="#data-model">Data Model</a></li><li><a href="#offload">Offload</a></li><li><a href="#recall">Recall</a></li><li><a href="#hot-and-cold-tiers">Hot and Cold Tiers</a></li><li><a href="#handling-large-inputs">Handling Large Inputs</a></li><li><a href="#knowledge-assimilation">Knowledge Assimilation</a></li><li><a href="#per-session-records-and-forgetting">Per-session Records and Forgetting</a></li><li><a href="#multiple-personality-order">Multiple Personality Order</a></li></ol></li><li><a href="#evaluation"><span class="num">06</span>Evaluation</a><ol><li><a href="#methodology">Methodology</a></li><li><a href="#results-tiered-store-against-a-flat-store">Results: tiered store against a flat store</a></li><li><a href="#routing-threshold">Routing Threshold</a></li><li><a href="#write-amplification-with-pointer-stubs">Write Amplification with Pointer Stubs</a></li><li><a href="#chunk-size-and-time-to-first-token">Chunk Size and Time to First Token</a></li><li><a href="#keeping-the-working-set">Keeping the Working Set</a></li><li><a href="#learning-a-document">Learning a Document</a></li><li><a href="#several-characters-with-partitioned-memory">Several Characters with Partitioned Memory</a></li></ol></li><li><a href="#discussion"><span class="num">07</span>Discussion</a><ol><li><a href="#what-the-evidence-suggests">What the Evidence Suggests</a></li><li><a href="#known-caveats">Known Caveats</a></li><li><a href="#negative-and-inconclusive-results">Negative and Inconclusive Results</a></li></ol></li><li><a href="#conclusion"><span class="num">08</span>Conclusion</a></li></ol>
-</nav>
-</details>
-<article id="article">
-<section aria-labelledby="prologue"><p class="eyebrow hud" aria-hidden="true">01 · Prologue</p>
-<h2 id="prologue"><a class="anchor" href="#prologue" aria-label="Link to this section">#</a>Prologue</h2>
-<p>After resigning from Google a few months ago, I felt free to pursue my inner &quot;Elmer Fudd&quot;. The difference is, I was actually going to get my <em>wabbit</em>. My elusive rabbit in this case is the answer to the question &quot;Why are models, even small ones, so smart yet carry the attention span of a two-year-old?&quot; This question arose as I was pursuing an old passion of mine related to storytelling. The outcome would become known as what I call METAMEM. It is meant to represent as closely as possible how humans (or I) recall items over long periods of time. My recall is not perfect, but I know how to get to &quot;perfect&quot;. Come with me on this journey.</p>
-<p>I'm of the opinion that the current landscape as it relates to AI and the availability of its benefits is very elitist. Reaping the benefits is a direct function of how much new money you are willing to spend. This doesn't grant the average person the same privileges and it feels a lot like purchasing a home and land, but you never stop paying for it...I digress. I believe that there is a way to use even small open-weight models more efficiently by default and that starts with removing the limitation on context window or rather, re-imagining what context window means. My view is that the <em><strong>context window is a step size over an unbounded memory</strong></em>. It is not the size of the agent's brain.</p>
-</section>
-<section aria-labelledby="motivation"><p class="eyebrow hud" aria-hidden="true">02 · Motivation</p>
-<h2 id="motivation"><a class="anchor" href="#motivation" aria-label="Link to this section">#</a>Motivation</h2>
-<p>As I was working on that personal passion I mentioned earlier, I realized that I was starting to spend too much on tokens to assist me in coding. I refused to accept this was the only way. What if I didn't have access to my agent? It's only okay to become addicted if you own the supply. This prompted me to take it from the top to try to address the root causes one step at a time. The first being memory.</p>
-<p>In METAMEM, everything is stored completely. Context limits are addressed by having each model call inline only what fits well while carrying precise pointers to the rest. Whenever content is removed from the window (what is known as compaction), its original content is written to memory first and then a pointer to said original content is left behind. Recall then follows exact pointers deterministically while using similarity search as a fallback. I associate compaction with RAW to JPEG compression - each subsequent compression is lossy. I accept loss only if it's recoverable. The following are what I deem irrecoverable loss and their consequences:</p>
-<ul>
-<li>Summarization does keep the gist, but it can drop things like identifiers, numbers, URLs, names and other details you may later need. Truncation on the other hand just performs a hard cut.</li>
-<li>Unstable tool use - Based on my experience, smaller models may leave out optional tool-call fields and the context grows. In addition, as that context grows, the larger prompts tend to raise the time-to-first-token (TTFT). So now we have a conundrum - smaller prompts yield a short TTFT, but too small a prompt can leave out valuable information.</li>
-<li>Unnecessary re-reads: Using techniques like least recently used memory (LRU/age based pruning) can result in having to reread information that was already read in addition to going through prefill again.</li>
-</ul>
-</section>
-<section aria-labelledby="requirements-for-recoverable-loss"><p class="eyebrow hud" aria-hidden="true">03 · Requirements for Recoverable Loss</p>
-<h2 id="requirements-for-recoverable-loss"><a class="anchor" href="#requirements-for-recoverable-loss" aria-label="Link to this section">#</a>Requirements for Recoverable Loss</h2>
-<ul>
-<li>Nothing gets lost when the window is pruned</li>
-<li>A pruned fragment always leaves a <em>stable</em> way back</li>
-<li>The cost on memory must remain reasonably bounded as history grows</li>
-<li>An agent must always stay responsive even if reading a large input</li>
-</ul>
-</section>
-<section aria-labelledby="proposal"><p class="eyebrow hud" aria-hidden="true">04 · Proposal</p>
-<h2 id="proposal"><a class="anchor" href="#proposal" aria-label="Link to this section">#</a>Proposal</h2>
-<p>I think of the context window as a step size within an infinite brain rather than the size of the brain. We are trying to impose too many concerns on the model in my opinion. As a fanatic of design patterns and clean code, I subscribe heavily to the doctrine of <em>Separation of Concerns</em>. This, amongst other patterns, will be a recurring theme not just in this piece, but in follow up writings.</p>
-<p>A large input, such as a long system prompt is stored entirely, but in recallable parts. Each turn the model takes only inlines what fits well, plus the pointers. When I say &quot;fits well&quot;, it's deterministically based on the model card of what context window size it operates best under, and we fit everything plus the pointers into that prime context window size. The window then no longer limits what an agent can know, but indicates how much raw text gets pasted per step. I'm willing to accept more steps if it means no loss. Humans don't just remember what happened precisely last week (well I don't at least). We follow breadcrumbs in our mind - we follow pointers. What this means now is that size settings are just inline budgets and not limits that discard content. This allows us to shift the underlying problem of &quot;what to keep&quot; to &quot;how to find the right part again&quot;. It's a retrieval and addressing problem - something we've solved as engineers over and over again. I put forth that <em>an agent doesn't need to know everything - it just has to know how to find what it needs</em>.</p>
-<p class="lead-in">Key Principles of METAMEM</p>
-<ul>
-<li>Store whole - never drop. Before content leaves the window, it must be persisted to memory.</li>
-<li>Breadcrumbs - Every context cut leaves a pointer. Whether we prune, summarize, or shrink the window, leave a pointer where the content was that gets us back to the original. Never allow a cut with no path back.</li>
-<li>Pointers are not the only way back, but they are a deterministic way back (exact pointers). An exact pointer must name a record by a stable id. When a pointer is present, recall fetches that record directly. Similarity search can be used as a way back, but it is a fallback used in cases where no pointer is present (more on that later).</li>
-<li>Memory must be recalled into the prompt, not called as a tool. Recall now exists outside of the model's behavior. It exists on a higher dimension - the model harness. Recalled records are injected into the prompt as background. They are not part of the user's message. The agent uses them to answer, and must double check the volatility of the records. The agent must be transparent about this aspect so that it can indicate when a fact could not be recalled, especially due to its ephemeral nature.</li>
-<li>Prefer acting on generic measurable concepts through the harness before even touching weights. By having discipline with the context - we can task the harness with the responsibility of pointer based offloading, tool-call validation, guarding on loops and verification. You see, training the weights ties the agent to one base model that conflicts with my desire for model-agnostic durability for memory. In my opinion, fine-tuning is a last resort, should be kept narrow, and justified by an eval.</li>
-<li>Features must sit behind seams. Consistent with <em>Hexagonal Architecture</em>, anything specific to one backend (e.g. an inference server, a store, an embedder) is reached through an interface with per-backend strategies (<em>Strategy Design Pattern</em>) and a safe no-op fallback. In METAMEM my embedder is asynchronous and sits behind such a seam so that if I desired it's easy to maximize on distributed compute for latency reduction under a heavily tasked system (I only have 1 GPU after all 🙁).</li>
-</ul>
-</section>
-<section aria-labelledby="detailed-design"><p class="eyebrow hud" aria-hidden="true">05 · Detailed Design</p>
-<h2 id="detailed-design"><a class="anchor" href="#detailed-design" aria-label="Link to this section">#</a>Detailed Design</h2>
-<h3 id="data-model"><a class="anchor" href="#data-model" aria-label="Link to this section">#</a>Data Model</h3>
-<ul>
-<li>Record: A verbatim chunk of text plus the metadata needed to find it, judge it, and attribute it.</li>
-<li>Pointer: A token that acts as a stand-in for removed content.
-<ul>
-<li><strong>Topical pointer</strong>: Composed of a topic and a few terms that were dropped. These play a role in acting as hints that drive similarity based recall.</li>
-<li><strong>Index Pointer</strong>: Names a record by its stable id and acts as an address.</li>
-</ul>
-</li>
-</ul>
-<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="kd">record</span> <span class="nc">Record</span><span class="p">(</span>
+    <div class="progress" aria-hidden="true"><span></span></div>
+    <a class="skip" href="#article">Skip to article</a>
+    <div class="layout">
+        <aside class="toc-side">
+            <nav aria-label="Contents">
+                <p class="hud toc-label">Contents</p>
+                <ol>
+                    <li><a href="#prologue"><span class="num">01</span>Prologue</a></li>
+                    <li><a href="#motivation"><span class="num">02</span>Motivation</a></li>
+                    <li><a href="#requirements-for-recoverable-loss"><span class="num">03</span>Requirements for
+                            Recoverable Loss</a></li>
+                    <li><a href="#proposal"><span class="num">04</span>Proposal</a></li>
+                    <li><a href="#detailed-design"><span class="num">05</span>Detailed Design</a>
+                        <ol>
+                            <li><a href="#data-model">Data Model</a></li>
+                            <li><a href="#offload">Offload</a></li>
+                            <li><a href="#recall">Recall</a></li>
+                            <li><a href="#hot-and-cold-tiers">Hot and Cold Tiers</a></li>
+                            <li><a href="#handling-large-inputs">Handling Large Inputs</a></li>
+                            <li><a href="#knowledge-assimilation">Knowledge Assimilation</a></li>
+                            <li><a href="#per-session-records-and-forgetting">Per-session Records and Forgetting</a>
+                            </li>
+                            <li><a href="#multiple-personality-order">Multiple Personality Order</a></li>
+                        </ol>
+                    </li>
+                    <li><a href="#evaluation"><span class="num">06</span>Evaluation</a>
+                        <ol>
+                            <li><a href="#methodology">Methodology</a></li>
+                            <li><a href="#results-tiered-store-against-a-flat-store">Results: tiered store against a
+                                    flat store</a></li>
+                            <li><a href="#routing-threshold">Routing Threshold</a></li>
+                            <li><a href="#write-amplification-with-pointer-stubs">Write Amplification with Pointer
+                                    Stubs</a></li>
+                            <li><a href="#chunk-size-and-time-to-first-token">Chunk Size and Time to First Token</a>
+                            </li>
+                            <li><a href="#keeping-the-working-set">Keeping the Working Set</a></li>
+                            <li><a href="#learning-a-document">Learning a Document</a></li>
+                            <li><a href="#several-characters-with-partitioned-memory">Several Characters with
+                                    Partitioned Memory</a></li>
+                        </ol>
+                    </li>
+                    <li><a href="#discussion"><span class="num">07</span>Discussion</a>
+                        <ol>
+                            <li><a href="#what-the-evidence-suggests">What the Evidence Suggests</a></li>
+                            <li><a href="#known-caveats">Known Caveats</a></li>
+                            <li><a href="#negative-and-inconclusive-results">Negative and Inconclusive Results</a></li>
+                        </ol>
+                    </li>
+                    <li><a href="#conclusion"><span class="num">08</span>Conclusion</a></li>
+                </ol>
+            </nav>
+        </aside>
+        <main id="top">
+            <header class="hero">
+                <a class="back hud" href="../">← All articles</a>
+                <div class="hero-card bracketed">
+                    <figure class="hero-art">
+                        <picture>
+                            <source type="image/webp"
+                                srcset="../assets/metamem/header-1024.webp 1024w, ../assets/metamem/header-1792.webp 1792w"
+                                sizes="(min-width: 1100px) 780px, 100vw">
+                            <img src="../assets/metamem/header-1792.jpg"
+                                srcset="../assets/metamem/header-1024.jpg 1024w, ../assets/metamem/header-1792.jpg 1792w"
+                                sizes="(min-width: 1100px) 780px, 100vw" width="1792" height="1008"
+                                alt="A glowing blue network of neurons shaped like a brain, its threads reaching out across a starfield to bright gold nodes."
+                                fetchpriority="high" decoding="async">
+                        </picture>
+                    </figure>
+                    <div class="hero-text">
+                        <p class="hud meta"><span class="who"><em>Author: Nethaneel Edwards</em></span><span
+                                class="stats"><time datetime="2026-12-31">31 Dec 2026</time> · 35 min read · 8
+                                sections</span></p>
+                        <h1 id="title">METAMEM: How I Gave My Agent Unbounded Memory</h1>
+                        <blockquote class="epigraph">
+                            <p><em>&quot;Be vewy, vewy quiet, I'm hunting wabbits.&quot; - Elmer Fudd</em></p>
+                        </blockquote>
+                    </div>
+                </div>
+            </header>
+            <details class="toc-mobile">
+                <summary><span class="hud">Contents</span></summary>
+                <nav aria-label="Contents">
+                    <ol>
+                        <li><a href="#prologue"><span class="num">01</span>Prologue</a></li>
+                        <li><a href="#motivation"><span class="num">02</span>Motivation</a></li>
+                        <li><a href="#requirements-for-recoverable-loss"><span class="num">03</span>Requirements for
+                                Recoverable Loss</a></li>
+                        <li><a href="#proposal"><span class="num">04</span>Proposal</a></li>
+                        <li><a href="#detailed-design"><span class="num">05</span>Detailed Design</a>
+                            <ol>
+                                <li><a href="#data-model">Data Model</a></li>
+                                <li><a href="#offload">Offload</a></li>
+                                <li><a href="#recall">Recall</a></li>
+                                <li><a href="#hot-and-cold-tiers">Hot and Cold Tiers</a></li>
+                                <li><a href="#handling-large-inputs">Handling Large Inputs</a></li>
+                                <li><a href="#knowledge-assimilation">Knowledge Assimilation</a></li>
+                                <li><a href="#per-session-records-and-forgetting">Per-session Records and Forgetting</a>
+                                </li>
+                                <li><a href="#multiple-personality-order">Multiple Personality Order</a></li>
+                            </ol>
+                        </li>
+                        <li><a href="#evaluation"><span class="num">06</span>Evaluation</a>
+                            <ol>
+                                <li><a href="#methodology">Methodology</a></li>
+                                <li><a href="#results-tiered-store-against-a-flat-store">Results: tiered store against a
+                                        flat store</a></li>
+                                <li><a href="#routing-threshold">Routing Threshold</a></li>
+                                <li><a href="#write-amplification-with-pointer-stubs">Write Amplification with Pointer
+                                        Stubs</a></li>
+                                <li><a href="#chunk-size-and-time-to-first-token">Chunk Size and Time to First Token</a>
+                                </li>
+                                <li><a href="#keeping-the-working-set">Keeping the Working Set</a></li>
+                                <li><a href="#learning-a-document">Learning a Document</a></li>
+                                <li><a href="#several-characters-with-partitioned-memory">Several Characters with
+                                        Partitioned Memory</a></li>
+                            </ol>
+                        </li>
+                        <li><a href="#discussion"><span class="num">07</span>Discussion</a>
+                            <ol>
+                                <li><a href="#what-the-evidence-suggests">What the Evidence Suggests</a></li>
+                                <li><a href="#known-caveats">Known Caveats</a></li>
+                                <li><a href="#negative-and-inconclusive-results">Negative and Inconclusive Results</a>
+                                </li>
+                            </ol>
+                        </li>
+                        <li><a href="#conclusion"><span class="num">08</span>Conclusion</a></li>
+                    </ol>
+                </nav>
+            </details>
+            <article id="article">
+                <section aria-labelledby="prologue">
+                    <p class="eyebrow hud" aria-hidden="true">01 · Prologue</p>
+                    <h2 id="prologue"><a class="anchor" href="#prologue" aria-label="Link to this section">#</a>Prologue
+                    </h2>
+                    <p>After resigning from Google a few months ago, I felt free to pursue my inner &quot;Elmer
+                        Fudd&quot;. The difference is, I was actually going to get my <em>wabbit</em>. My elusive rabbit
+                        in this case is the answer to the question &quot;Why are models, even small ones, so smart yet
+                        carry the attention span of a two-year-old?&quot; This question arose as I was pursuing an old
+                        passion of mine related to storytelling. The outcome would become known as what I call METAMEM.
+                        It is meant to represent as closely as possible how humans (or I) recall items over long periods
+                        of time. My recall is not perfect, but I know how to get to &quot;perfect&quot;. Come with me on
+                        this journey.</p>
+                    <p>I'm of the opinion that the current landscape as it relates to AI and the availability of its
+                        benefits is very elitist. Reaping the benefits is a direct function of how much new money you
+                        are willing to spend. This doesn't grant the average person the same privileges and it feels a
+                        lot like purchasing a home and land, but you never stop paying for it...I digress. I believe
+                        that there is a way to use even small open-weight models more efficiently by default and that
+                        starts with removing the limitation on context window or rather, re-imagining what context
+                        window means. My view is that the <em><strong>context window is a step size over an unbounded
+                                memory</strong></em>. It is not the size of the agent's brain.</p>
+                </section>
+                <section aria-labelledby="motivation">
+                    <p class="eyebrow hud" aria-hidden="true">02 · Motivation</p>
+                    <h2 id="motivation"><a class="anchor" href="#motivation"
+                            aria-label="Link to this section">#</a>Motivation</h2>
+                    <p>As I was working on that personal passion I mentioned earlier, I realized that I was starting to
+                        spend too much on tokens to assist me in coding. I refused to accept this was the only way. What
+                        if I didn't have access to my agent? It's only okay to become addicted if you own the supply.
+                        This prompted me to take it from the top to try to address the root causes one step at a time.
+                        The first being memory.</p>
+                    <p>In METAMEM, everything is stored completely. Context limits are addressed by having each model
+                        call inline only what fits well while carrying precise pointers to the rest. Whenever content is
+                        removed from the window (what is known as compaction), its original content is written to memory
+                        first and then a pointer to said original content is left behind. Recall then follows exact
+                        pointers deterministically while using similarity search as a fallback. I associate compaction
+                        with RAW to JPEG compression - each subsequent compression is lossy. I accept loss only if it's
+                        recoverable. The following are what I deem irrecoverable loss and their consequences:</p>
+                    <ul>
+                        <li>Summarization does keep the gist, but it can drop things like identifiers, numbers, URLs,
+                            names and other details you may later need. Truncation on the other hand just performs a
+                            hard cut.</li>
+                        <li>Unstable tool use - Based on my experience, smaller models may leave out optional tool-call
+                            fields as the context grows. In addition, as that context grows, the larger prompts tend to
+                            raise the time-to-first-token (TTFT). So now we have a conundrum - smaller prompts yield a
+                            short TTFT, but too small a prompt can leave out valuable information.</li>
+                        <li>Unnecessary re-reads: Using techniques like least recently used memory (LRU/age based
+                            pruning) can result in having to reread information that was already read in addition to
+                            going through prefill again.</li>
+                    </ul>
+                </section>
+                <section aria-labelledby="requirements-for-recoverable-loss">
+                    <p class="eyebrow hud" aria-hidden="true">03 · Requirements for Recoverable Loss</p>
+                    <h2 id="requirements-for-recoverable-loss"><a class="anchor"
+                            href="#requirements-for-recoverable-loss"
+                            aria-label="Link to this section">#</a>Requirements for Recoverable Loss</h2>
+                    <ul>
+                        <li>Nothing gets lost when the window is pruned</li>
+                        <li>A pruned fragment always leaves a <em>stable</em> way back</li>
+                        <li>The cost on memory must remain reasonably bounded as history grows</li>
+                        <li>An agent must always stay responsive even if reading a large input</li>
+                    </ul>
+                </section>
+                <section aria-labelledby="proposal">
+                    <p class="eyebrow hud" aria-hidden="true">04 · Proposal</p>
+                    <h2 id="proposal"><a class="anchor" href="#proposal" aria-label="Link to this section">#</a>Proposal
+                    </h2>
+                    <p>I think of the context window as a step size within an infinite brain rather than the size of the
+                        brain. We are trying to impose too many concerns on the model in my opinion. As a fanatic of
+                        design patterns and clean code, I subscribe heavily to the doctrine of <em>Separation of
+                            Concerns</em>. This, amongst other patterns, will be a recurring theme not just in this
+                        piece, but in follow up writings.</p>
+                    <p>A large input, such as a long system prompt is stored entirely, but in recallable parts. Each
+                        turn the model takes only inlines what fits well, plus the pointers. When I say &quot;fits
+                        well&quot;, it's deterministically based on the model card of what context window size it
+                        operates best under, and we fit everything plus the pointers into that prime context window
+                        size. The window then no longer limits what an agent can know, but indicates how much raw text
+                        gets pasted per step. I'm willing to accept more steps if it means no loss. Humans don't just
+                        remember what happened precisely last week (well I don't at least). We follow breadcrumbs in our
+                        mind - we follow pointers. What this means now is that size settings are just inline budgets and
+                        not limits that discard content. This allows us to shift the underlying problem of &quot;what to
+                        keep&quot; to &quot;how to find the right part again&quot;. It's a retrieval and addressing
+                        problem - something we've solved as engineers over and over again. I put forth that <em>an agent
+                            doesn't need to know everything - it just has to know how to find what it needs</em>.</p>
+                    <p class="lead-in">Key Principles of METAMEM</p>
+                    <ul>
+                        <li>Store whole - never drop. Before content leaves the window, it must be persisted to memory.
+                        </li>
+                        <li>Breadcrumbs - Every context cut leaves a pointer. Whether we prune, summarize, or shrink the
+                            window, leave a pointer where the content was that gets us back to the original. Never allow
+                            a cut with no path back.</li>
+                        <li>Pointers are not the only way back, but they are a deterministic way back (exact pointers).
+                            An exact pointer must name a record by a stable id. When a pointer is present, recall
+                            fetches that record directly. Similarity search can be used as a way back, but it is a
+                            fallback used in cases where no pointer is present (more on that later).</li>
+                        <li>Memory must be recalled into the prompt, not called as a tool. Recall now exists outside of
+                            the model's behavior. It exists on a higher dimension - the model harness. Recalled records
+                            are injected into the prompt as background. They are not part of the user's message. The
+                            agent uses them to answer, and must double check the volatility of the records. The agent
+                            must be transparent about this aspect so that it can indicate when a fact could not be
+                            recalled, especially due to its ephemeral nature.</li>
+                        <li>Prefer acting on generic measurable concepts through the harness before even touching
+                            weights. By having discipline with the context - we can task the harness with the
+                            responsibility of pointer based offloading, tool-call validation, guarding on loops and
+                            verification. You see, training the weights ties the agent to one base model that conflicts
+                            with my desire for model-agnostic durability for memory. In my opinion, fine-tuning is a
+                            last resort, should be kept narrow, and justified by an eval.</li>
+                        <li>Features must sit behind seams. Consistent with <em>Hexagonal Architecture</em>, anything
+                            specific to one backend (e.g. an inference server, a store, an embedder) is reached through
+                            an interface with per-backend strategies (<em>Strategy Design Pattern</em>) and a safe no-op
+                            fallback. In METAMEM my embedder is asynchronous and sits behind such a seam so that, if I
+                            desired, it's easy to maximize on distributed compute for latency reduction under a heavily
+                            tasked system (I only have 1 GPU after all 🙁).</li>
+                    </ul>
+                </section>
+                <section aria-labelledby="detailed-design">
+                    <p class="eyebrow hud" aria-hidden="true">05 · Detailed Design</p>
+                    <h2 id="detailed-design"><a class="anchor" href="#detailed-design"
+                            aria-label="Link to this section">#</a>Detailed Design</h2>
+                    <h3 id="data-model"><a class="anchor" href="#data-model" aria-label="Link to this section">#</a>Data
+                        Model</h3>
+                    <ul>
+                        <li>Record: A verbatim chunk of text plus the metadata needed to find it, judge it, and
+                            attribute it.</li>
+                        <li>Pointer: A token that acts as a stand-in for removed content.
+                            <ul>
+                                <li><strong>Topical pointer</strong>: Composed of a topic and a few terms that were
+                                    dropped. These play a role in acting as hints that drive similarity based recall.
+                                </li>
+                                <li><strong>Index Pointer</strong>: Names a record by its stable id and acts as an
+                                    address.</li>
+                            </ul>
+                        </li>
+                    </ul>
+                    <figure class="code bracketed">
+                        <figcaption class="hud">java</figcaption>
+                        <pre tabindex="0"><code class="language-java"><span class="kd">record</span> <span class="nc">Record</span><span class="p">(</span>
 <span class="w">    </span><span class="n">String</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w">              </span><span class="c1">// stable, derived from the content and its origin</span>
 <span class="w">    </span><span class="n">String</span><span class="w"> </span><span class="n">topicKey</span><span class="p">,</span><span class="w">        </span><span class="c1">// dotted path; branches end in .alt_N</span>
 <span class="w">    </span><span class="n">Set</span><span class="o">&lt;</span><span class="n">String</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tags</span><span class="p">,</span><span class="w">       </span><span class="c1">// sorted, lowercase</span>
@@ -128,50 +344,189 @@
 <span class="kd">sealed</span><span class="w"> </span><span class="kd">interface</span> <span class="nc">Pointer</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kd">record</span> <span class="nc">Topical</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">topicKey</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">String</span><span class="o">&gt;</span><span class="w"> </span><span class="n">keywords</span><span class="p">)</span><span class="w"> </span><span class="kd">implements</span><span class="w"> </span><span class="n">Pointer</span><span class="w"> </span><span class="p">{}</span>
 <span class="w">  </span><span class="kd">record</span> <span class="nc">Index</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">recordId</span><span class="p">)</span><span class="w"> </span><span class="kd">implements</span><span class="w"> </span><span class="n">Pointer</span><span class="w"> </span><span class="p">{}</span>
-<span class="p">}</span></code></pre></figure>
-<h4 id="model-justification"><a class="anchor" href="#model-justification" aria-label="Link to this section">#</a>Model Justification</h4>
-<p>There are three properties I'm concerned with that drive the model design:</p>
-<ul>
-<li>Useful IDs: IDs are derived from both the content and its origin. This allows for designing an offload that's idempotent - attempting to offload the same chunk shouldn't write anything new.</li>
-<li>Provenance: Since chunks of text are coming from a conversation that may have a mixture of sources, it's more accurate to record who produced each piece of text than to leave it up to the model. An explicit override is allowed only in text that is in its entirety produced by the user.</li>
-<li>Ledgers:
-<ul>
-<li>Pointers issued to the agent must be associated with a session. This is a safety guard against pointers that were never issued but were attempted to be injected by a tool (pointer injection I call it).</li>
-<li>Normal retrieval in search is relevance-ranked. Even in METAMEM that is used, but I argue that it's not always the case. Defaulting to relevance only pulls a record in if it &quot;scores well&quot; for what a user asked. But exact pointers are exempt from this. An exact pointer must skip that ranking and fetch directly - even if the user's wording would've never surfaced it. The model asked for that specific record by name so it gets it.</li>
-<li>Exclusion and trust - skipping the ranking doesn't imply skipping guardrails. For example, what if the record is deleted or if it belonged to another owner's session? The last thing you want is to later decide you need tenancy but your memory doesn't support it. In a subsequent paper I will dive more into trust and untrusted records, but trust me (pun intended) when I say it's important to support such filters.</li>
-</ul>
-</li>
-</ul>
-<h3 id="offload"><a class="anchor" href="#offload" aria-label="Link to this section">#</a>Offload</h3>
-<p>When the span of a conversation gets too long, we fold it into a summary. A long time ago, I mentioned to my sister, and even at tech talks, that I believe all problems can be solved to some degree with a graph, and now it's come full circle again. The write path for offloading uses a semantic hierarchy for creating what I essentially call shards of memory. It breaks the conversation up at the paragraph and line boundaries first, then sentences, then words. We then measure per chunk, how much the summary lost. Loss is comprised of a <em>semantic term</em> and a <em>literal/entity term</em>. How much meaning was lost? How much text was lost?</p>
-<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="kt">boolean</span><span class="w"> </span><span class="nf">keep</span><span class="p">(</span><span class="n">Chunk</span><span class="w"> </span><span class="n">chunk</span><span class="p">,</span><span class="w"> </span><span class="n">Summary</span><span class="w"> </span><span class="n">summary</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="p">}</span></code></pre>
+                    </figure>
+                    <h4 id="model-justification"><a class="anchor" href="#model-justification"
+                            aria-label="Link to this section">#</a>Model Justification</h4>
+                    <p>There are three properties I'm concerned with that drive the model design:</p>
+                    <ul>
+                        <li>Useful IDs: IDs are derived from both the content and its origin. This allows for designing
+                            an offload that's idempotent - attempting to offload the same chunk shouldn't write anything
+                            new.</li>
+                        <li>Provenance: Since chunks of text are coming from a conversation that may have a mixture of
+                            sources, it's more accurate to record who produced each piece of text than to leave it up to
+                            the model. An explicit override is allowed only in text that is in its entirety produced by
+                            the user.</li>
+                        <li>Ledgers:
+                            <ul>
+                                <li>Pointers issued to the agent must be associated with a session. This is a safety
+                                    guard against pointers that were never issued but were attempted to be injected by a
+                                    tool (pointer injection I call it).</li>
+                                <li>Normal retrieval in search is relevance-ranked. Even in METAMEM that is used, but I
+                                    argue that it's not always the case. Defaulting to relevance only pulls a record in
+                                    if it &quot;scores well&quot; for what a user asked. But exact pointers are exempt
+                                    from this. An exact pointer must skip that ranking and fetch directly - even if the
+                                    user's wording would've never surfaced it. The model asked for that specific record
+                                    by name so it gets it.</li>
+                                <li>Exclusion and trust - skipping the ranking doesn't imply skipping guardrails. For
+                                    example, what if the record is deleted or if it belonged to another owner's session?
+                                    The last thing you want is to later decide you need tenancy but your memory doesn't
+                                    support it. In a subsequent paper I will dive more into trust and untrusted records,
+                                    but trust me (pun intended) when I say it's important to support such filters.</li>
+                            </ul>
+                        </li>
+                    </ul>
+                    <h3 id="offload"><a class="anchor" href="#offload" aria-label="Link to this section">#</a>Offload
+                    </h3>
+                    <p>When the span of a conversation gets too long, we fold it into a summary. A long time ago, I
+                        mentioned to my sister, and even at tech talks, that I believe all problems can be solved to
+                        some degree with a graph, and now it's come full circle again. The write path for offloading
+                        uses a semantic hierarchy for creating what I essentially call shards of memory. It breaks the
+                        conversation up at the paragraph and line boundaries first, then sentences, then words. We then
+                        measure per chunk, how much the summary lost. Loss is comprised of a <em>semantic term</em> and
+                        a <em>literal/entity term</em>. How much meaning was lost? How much text was lost?</p>
+                    <figure class="code bracketed">
+                        <figcaption class="hud">java</figcaption>
+                        <pre tabindex="0"><code class="language-java"><span class="kt">boolean</span><span class="w"> </span><span class="nf">keep</span><span class="p">(</span><span class="n">Chunk</span><span class="w"> </span><span class="n">chunk</span><span class="p">,</span><span class="w"> </span><span class="n">Summary</span><span class="w"> </span><span class="n">summary</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="c1">// How well does the best-matching summary sentence cover the chunk?</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">sim</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">max</span><span class="p">(</span><span class="n">cosine</span><span class="p">(</span><span class="n">chunk</span><span class="p">.</span><span class="na">vector</span><span class="p">(),</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="n">in</span><span class="w"> </span><span class="n">summary</span><span class="p">.</span><span class="na">sentenceVectors</span><span class="p">());</span>
 <span class="w">  </span><span class="c1">// How many identifiers, numbers, URLs and names are missing from the summary?</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">entityLoss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">missingEntities</span><span class="p">(</span><span class="n">chunk</span><span class="p">.</span><span class="na">text</span><span class="p">(),</span><span class="w"> </span><span class="n">summary</span><span class="p">.</span><span class="na">text</span><span class="p">());</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">loss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">sim</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">BETA</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">entityLoss</span><span class="p">);</span>
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">loss</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">TAU_LOSS</span><span class="p">;</span><span class="w">   </span><span class="c1">// chunks that lost too much are kept verbatim</span>
-<span class="p">}</span></code></pre></figure>
-<p>Essentially, chunks that lose too much are stored verbatim under a topic key and merged per topic (grouping by topic). The summary can then carry that <strong>topical pointer</strong> I mentioned earlier that would include the <em>five heaviest dropped terms</em> (usage explained later down).</p>
-<p>I had to choose a two term loss in order to address the issue that embedding similarity alone treats a summary that keeps the gist as lossless, but the lost detail is often a number or a name. I know this would not fly on a history exam, so why do we let it fly on recall? The <em>entity</em> term is what surfaces that <em>literal</em> loss. Yes we pay the cost of an embedding per chunk, but embeddings are not heavy nor GPU-bound at this level. It is for this very reason why extraction runs in the background at a low priority without blocking the user.</p>
-<p>There are things we remember that will never change (e.g. humans breathe oxygen, Sonic is better than Mario, etc.) and things that go stale (e.g. at one time it was assumed computers would be too big to fit in a home, but now they fit in our hands). I call this memory volatility. Some memories are <em><strong>established</strong></em> and some are <em><strong>ephemeral</strong></em>.</p>
-<p>For this reason, writes follow a small upsert state machine. A new topic creates a record. A match against an ephemeral record overwrites it. A match against an established record writes a branch - a topic key with an alternative suffix. We still need to support explicit user overrides, but it's important to ensure that established knowledge is never silently replaced. In my personal implementation, I seek a majority consensus on term overlap when matching by topic. Earlier up I mentioned storing the five heaviest terms on a topic record - this was to make majority consensus simple - I just need an overlap precondition of three terms for that consensus. Outside of the overlap, only an exact key matches. This is to prevent unrelated records from merging under generic tags/stop words (high frequency everyday words).</p>
-<p>Failures are handled in a way that prioritizes the fact that content must never be lost. Summarizer mistakes are attempted to be repaired or dropped item by item. If the embedding fails, every mapped chunk is kept because its loss can't be measured. A failed write to a storage goes to a durable alternative (outbox) that is saved with the session and later retried. Any folds that are queued up are also recorded in the outbox before returning the result so that even if a crash happens, it's not lost.</p>
-<h3 id="recall"><a class="anchor" href="#recall" aria-label="Link to this section">#</a>Recall</h3>
-<p>When we recall memories, we first try to recall the event based on the prompt literally. When it doesn't match, we subconsciously start to search for similarity. For example &quot;What's the weather in France?&quot; can be reasonably answered with the weather in <em>Paris</em>.</p>
-<p>In this design, before the model is even invoked by the harness, recall builds a query from the newest user message plus any active pointers. The Pointers are resolved first and deterministically. For whatever remains, recall runs up to two passes.</p>
-<ul>
-<li>
-<p>Pass 1: Perform a basic lexical search - BM25 over the query boosting matches in the topic, tag, and keyword fields. Drop the scores below a small floor and normalize. BM25 scores can exceed 1, while embedding scores are in the range 0 to 1, so we normalize with a basic <em>min-max normalization</em> after applying a saturation curve. What this means is, to avoid 1 single match being assumed to be the best match on lexical, we use a simple saturation curve formula <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mi>s</mi><mrow><mo stretchy="false">(</mo><mi>s</mi><mo>+</mo><mi>k</mi><mo stretchy="false">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">\frac{s}{(s+k)}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2154em;vertical-align:-0.52em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6954em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">s</span><span class="mbin mtight">+</span><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span><span class="mclose mtight">)</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">s</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.52em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span>.</p>
-</li>
-<li>
-<p>Pass 2: Perform a dense search. This only runs when the results from Pass 1 are still measured as weak matches based on the score or maybe no results at all. It searches records that share a tag with the hits in Pass 1, then widens the search area in memory if nothing matches or what matches is also scored very low. Hits under a configured minimum similarity are dropped, and candidates in a topic specific cluster get what is called a <strong>compactness boost</strong>.</p>
-<p><em>To boost by compactness you essentially take the mean of the cluster's own vectors, subtract it from each member and whiten the result with the store's global whitening matrix. <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>σ</mi></mrow><annotation encoding="application/x-tex">\sigma</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span></span></span></span> is then defined as the average whitened distance of each member from its topic's center. This is the boost.</em></p>
-<p>Expanded pointers - search results are then packed in their entirety with pass 1 first and then pass 2, ranked by best match stopping short of a <em>configured token budget</em>. A hit that doesn't fit is skipped, and smaller lower ranked hits are tried so the final block is order preserving. Compaction ensures that the configured token budget for this type of recall is always reserved in advance so recalled blocks always have room.</p>
-<p>Only the records that are actually injected are counted as retrieved allowing us to keep the usage statistics honest (this is needed for time based eviction).</p>
-</li>
-</ul>
-<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="n">List</span><span class="o">&lt;</span><span class="n">Record</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">recall</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">query</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Pointer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pointers</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="p">}</span></code></pre>
+                    </figure>
+                    <p>Essentially, chunks that lose too much are stored verbatim under a topic key and merged per topic
+                        (grouping by topic). The summary can then carry that <strong>topical pointer</strong> I
+                        mentioned earlier that would include the <em>five heaviest dropped terms</em> (usage explained
+                        later down).</p>
+                    <p>I had to choose a two term loss in order to address the issue that embedding similarity alone
+                        treats a summary that keeps the gist as lossless, but the lost detail is often a number or a
+                        name. I know this would not fly on a history exam, so why do we let it fly on recall? The
+                        <em>entity</em> term is what surfaces that <em>literal</em> loss. Yes we pay the cost of an
+                        embedding per chunk, but embeddings are not heavy nor GPU-bound at this level. It is for this
+                        very reason why extraction runs in the background at a low priority without blocking the user.
+                    </p>
+                    <p>There are things we remember that will never change (e.g. humans breathe oxygen, Sonic is better
+                        than Mario, etc.) and things that go stale (e.g. at one time it was assumed computers would be
+                        too big to fit in a home, but now they fit in our hands). I call this memory volatility. Some
+                        memories are <em><strong>established</strong></em> and some are
+                        <em><strong>ephemeral</strong></em>.
+                    </p>
+                    <p>For this reason, writes follow a small upsert state machine. A new topic creates a record. A
+                        match against an ephemeral record overwrites it. A match against an established record writes a
+                        branch - a topic key with an alternative suffix. We still need to support explicit user
+                        overrides, but it's important to ensure that established knowledge is never silently replaced.
+                        In my personal implementation, I seek a majority consensus on term overlap when matching by
+                        topic. Earlier up I mentioned storing the five heaviest terms on a topic record - this was to
+                        make majority consensus simple - I just need an overlap precondition of three terms for that
+                        consensus. Outside of the overlap, only an exact key matches. This is to prevent unrelated
+                        records from merging under generic tags/stop words (high frequency everyday words).</p>
+                    <p>Failures are handled in a way that prioritizes the fact that content must never be lost.
+                        Summarizer mistakes are attempted to be repaired or dropped item by item. If the embedding
+                        fails, every mapped chunk is kept because its loss can't be measured. A failed write to a
+                        storage goes to a durable alternative (outbox) that is saved with the session and later retried.
+                        Any folds that are queued up are also recorded in the outbox before returning the result so that
+                        even if a crash happens, it's not lost.</p>
+                    <h3 id="recall"><a class="anchor" href="#recall" aria-label="Link to this section">#</a>Recall</h3>
+                    <p>When we recall memories, we first try to recall the event based on the prompt literally. When it
+                        doesn't match, we subconsciously start to search for similarity. For example &quot;What's the
+                        weather in France?&quot; can be reasonably answered with the weather in <em>Paris</em>.</p>
+                    <p>In this design, before the model is even invoked by the harness, recall builds a query from the
+                        newest user message plus any active pointers. The Pointers are resolved first and
+                        deterministically. For whatever remains, recall runs up to two passes.</p>
+                    <ul>
+                        <li>
+                            <p>Pass 1: Perform a basic lexical search - BM25 over the query boosting matches in the
+                                topic, tag, and keyword fields. Drop the scores below a small floor and normalize. BM25
+                                scores can exceed 1, while embedding scores are in the range 0 to 1, so we normalize
+                                with a basic <em>min-max normalization</em> after applying a saturation curve. What this
+                                means is, to avoid 1 single match being assumed to be the best match on lexical, we use
+                                a simple saturation curve formula <span class="katex"><span class="katex-mathml"><math
+                                            xmlns="http://www.w3.org/1998/Math/MathML">
+                                            <semantics>
+                                                <mrow>
+                                                    <mfrac>
+                                                        <mi>s</mi>
+                                                        <mrow>
+                                                            <mo stretchy="false">(</mo>
+                                                            <mi>s</mi>
+                                                            <mo>+</mo>
+                                                            <mi>k</mi>
+                                                            <mo stretchy="false">)</mo>
+                                                        </mrow>
+                                                    </mfrac>
+                                                </mrow>
+                                                <annotation encoding="application/x-tex">\frac{s}{(s+k)}</annotation>
+                                            </semantics>
+                                        </math></span><span class="katex-html" aria-hidden="true"><span
+                                            class="katex-base"><span class="katex-strut"
+                                                style="height:1.2154em;vertical-align:-0.52em;"></span><span
+                                                class="mord"><span class="mopen nulldelimiter"></span><span
+                                                    class="mfrac"><span class="vlist-t vlist-t2"><span
+                                                            class="vlist-r"><span class="vlist"
+                                                                style="height:0.6954em;"><span
+                                                                    style="top:-2.655em;"><span class="pstrut"
+                                                                        style="height:3em;"></span><span
+                                                                        class="katex-sizing reset-size6 size3 mtight"><span
+                                                                            class="mord mtight"><span
+                                                                                class="mopen mtight">(</span><span
+                                                                                class="mord mathnormal mtight">s</span><span
+                                                                                class="mbin mtight">+</span><span
+                                                                                class="mord mathnormal mtight"
+                                                                                style="margin-right:0.0315em;">k</span><span
+                                                                                class="mclose mtight">)</span></span></span></span><span
+                                                                    style="top:-3.23em;"><span class="pstrut"
+                                                                        style="height:3em;"></span><span
+                                                                        class="frac-line"
+                                                                        style="border-bottom-width:0.04em;"></span></span><span
+                                                                    style="top:-3.394em;"><span class="pstrut"
+                                                                        style="height:3em;"></span><span
+                                                                        class="katex-sizing reset-size6 size3 mtight"><span
+                                                                            class="mord mtight"><span
+                                                                                class="mord mathnormal mtight">s</span></span></span></span></span><span
+                                                                class="vlist-s">​</span></span><span
+                                                            class="vlist-r"><span class="vlist"
+                                                                style="height:0.52em;"><span></span></span></span></span></span><span
+                                                    class="mclose nulldelimiter"></span></span></span></span></span>.
+                            </p>
+                        </li>
+                        <li>
+                            <p>Pass 2: Perform a dense search. This only runs when the results from Pass 1 are still
+                                measured as weak matches based on the score or maybe no results at all. It searches
+                                records that share a tag with the hits in Pass 1, then widens the search area in memory
+                                if nothing matches or what matches is also scored very low. Hits under a configured
+                                minimum similarity are dropped, and candidates in a topic specific cluster get what is
+                                called a <strong>compactness boost</strong>.</p>
+                            <p><em>To boost by compactness you essentially take the mean of the cluster's own vectors,
+                                    subtract it from each member and whiten the result with the store's global whitening
+                                    matrix. <span class="katex"><span class="katex-mathml"><math
+                                                xmlns="http://www.w3.org/1998/Math/MathML">
+                                                <semantics>
+                                                    <mrow>
+                                                        <mi>σ</mi>
+                                                    </mrow>
+                                                    <annotation encoding="application/x-tex">\sigma</annotation>
+                                                </semantics>
+                                            </math></span><span class="katex-html" aria-hidden="true"><span
+                                                class="katex-base"><span class="katex-strut"
+                                                    style="height:0.4306em;"></span><span class="mord mathnormal"
+                                                    style="margin-right:0.0359em;">σ</span></span></span></span> is then
+                                    defined as the average whitened distance of each member from its topic's center.
+                                    This is the boost.</em></p>
+                            <p>Expanded pointers - search results are then packed in their entirety with pass 1 first
+                                and then pass 2, ranked by best match stopping short of a <em>configured token
+                                    budget</em>. A hit that doesn't fit is skipped, and smaller lower ranked hits are
+                                tried so the final block is order preserving. Compaction ensures that the configured
+                                token budget for this type of recall is always reserved in advance so recalled blocks
+                                always have room.</p>
+                            <p>Only the records that are actually injected are counted as retrieved allowing us to keep
+                                the usage statistics honest (this is needed for time based eviction).</p>
+                        </li>
+                    </ul>
+                    <figure class="code bracketed">
+                        <figcaption class="hud">java</figcaption>
+                        <pre tabindex="0"><code class="language-java"><span class="n">List</span><span class="o">&lt;</span><span class="n">Record</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">recall</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">query</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Pointer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pointers</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Record</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ArrayList</span><span class="o">&lt;&gt;</span><span class="p">();</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Pointer</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">pointers</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="k">instanceof</span><span class="w"> </span><span class="n">Pointer</span><span class="p">.</span><span class="na">Index</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">hits</span><span class="p">.</span><span class="na">add</span><span class="p">(</span><span class="n">store</span><span class="p">.</span><span class="na">get</span><span class="p">(</span><span class="n">i</span><span class="p">.</span><span class="na">recordId</span><span class="p">()));</span><span class="w"> </span><span class="c1">// deterministic</span>
@@ -183,17 +538,39 @@
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">packWithinBudget</span><span class="p">(</span><span class="n">hits</span><span class="p">,</span><span class="w"> </span><span class="n">TOKEN_BUDGET</span><span class="p">);</span>
-<span class="p">}</span></code></pre></figure>
-<p>If you noticed, I intentionally chose to prefer a cheap exact path (id lookup) and to treat similarity as a recovery mechanism whose failure I can tolerate. The cost is that recall quality for questions without pointers still depends on lexical and dense passes and a very poor query can miss. This is acceptable loss as I believe that we must treat smaller models like &quot;entry level workers&quot; and larger models like &quot;senior/staff and upwards&quot;.</p>
-<h3 id="hot-and-cold-tiers"><a class="anchor" href="#hot-and-cold-tiers" aria-label="Link to this section">#</a>Hot and Cold Tiers</h3>
-<p>I was inspired by the way MapReduce uses shards to split data into manageable chunks, and by tiered data storage. With both in mind, I split the durable store into a small hot tier of recent records and cold segments. Each segment is associated with a time window and is capped in size. The hot records are kept in memory and cold segments are loaded on demand. Recall is still responsible for finding old records so the store keeps a catalog with a compact summary per segment. This summary makes it easier to route across fragments. It includes things like term document frequencies (IDF), vector summaries and sub-centroids (means/variances/sub-clusters), sets of topics and tags. This allows a segment to be chosen by routing instead of scanning every segment. Routing combines three signals:</p>
-<ul>
-<li>An exact pointer routes to a segment holding the record.</li>
-<li>Lexical routing selects a segment whose summary contains a query term with a global inverse document frequency above a threshold (2.0 in my prototype) or whose topic or tag sets match.</li>
-<li>Dense routing is only used in Pass 2 as mentioned earlier. It selects segments whose sub-centroids have a cosine similarity above a floor when compared with the query and it tries to always include a minimum number of the best ones.</li>
-</ul>
-<p>Recall works in a <em>map-and-reduce</em> style in that each selected segment and the hot tier are searched independently, the results are merged via reciprocal rank fusion and then they are packed taking into consideration the token budget.</p>
-<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="n">Set</span><span class="o">&lt;</span><span class="n">Segment</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">route</span><span class="p">(</span><span class="n">Query</span><span class="w"> </span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Pointer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pointers</span><span class="p">,</span><span class="w"> </span><span class="n">Catalog</span><span class="w"> </span><span class="n">catalog</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="p">}</span></code></pre>
+                    </figure>
+                    <p>If you noticed, I intentionally chose to prefer a cheap exact path (id lookup) and to treat
+                        similarity as a recovery mechanism whose failure I can tolerate. The cost is that recall quality
+                        for questions without pointers still depends on lexical and dense passes and a very poor query
+                        can miss. This is acceptable loss as I believe that we must treat smaller models like
+                        &quot;entry level workers&quot; and larger models like &quot;senior/staff and upwards&quot;.</p>
+                    <h3 id="hot-and-cold-tiers"><a class="anchor" href="#hot-and-cold-tiers"
+                            aria-label="Link to this section">#</a>Hot and Cold Tiers</h3>
+                    <p>I was inspired by the way MapReduce uses shards to split data into manageable chunks, and by
+                        tiered data storage. With both in mind, I split the durable store into a small hot tier of
+                        recent records and cold segments. Each segment is associated with a time window and is capped in
+                        size. The hot records are kept in memory and cold segments are loaded on demand. Recall is still
+                        responsible for finding old records so the store keeps a catalog with a compact summary per
+                        segment. This summary makes it easier to route across fragments. It includes things like term
+                        document frequencies (IDF), vector summaries and sub-centroids (means/variances/sub-clusters),
+                        sets of topics and tags. This allows a segment to be chosen by routing instead of scanning every
+                        segment. Routing combines three signals:</p>
+                    <ul>
+                        <li>An exact pointer routes to a segment holding the record.</li>
+                        <li>Lexical routing selects a segment whose summary contains a query term with a global inverse
+                            document frequency above a threshold (2.0 in my prototype) or whose topic or tag sets match.
+                        </li>
+                        <li>Dense routing is only used in Pass 2 as mentioned earlier. It selects segments whose
+                            sub-centroids have a cosine similarity above a floor when compared with the query and it
+                            tries to always include a minimum number of the best ones.</li>
+                    </ul>
+                    <p>Recall works in a <em>map-and-reduce</em> style in that each selected segment and the hot tier
+                        are searched independently, the results are merged via reciprocal rank fusion and then they are
+                        packed taking into consideration the token budget.</p>
+                    <figure class="code bracketed">
+                        <figcaption class="hud">java</figcaption>
+                        <pre tabindex="0"><code class="language-java"><span class="n">Set</span><span class="o">&lt;</span><span class="n">Segment</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">route</span><span class="p">(</span><span class="n">Query</span><span class="w"> </span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Pointer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pointers</span><span class="p">,</span><span class="w"> </span><span class="n">Catalog</span><span class="w"> </span><span class="n">catalog</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="n">Set</span><span class="o">&lt;</span><span class="n">Segment</span><span class="o">&gt;</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">HashSet</span><span class="o">&lt;&gt;</span><span class="p">();</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Pointer</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">pointers</span><span class="p">)</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="na">addAll</span><span class="p">(</span><span class="n">catalog</span><span class="p">.</span><span class="na">segmentsOf</span><span class="p">(</span><span class="n">p</span><span class="p">));</span><span class="w">       </span><span class="c1">// exact</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Segment</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">catalog</span><span class="p">.</span><span class="na">segments</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
@@ -204,23 +581,54 @@
 <span class="w">    </span><span class="n">out</span><span class="p">.</span><span class="na">addAll</span><span class="p">(</span><span class="n">catalog</span><span class="p">.</span><span class="na">nearestByCentroid</span><span class="p">(</span><span class="n">q</span><span class="p">.</span><span class="na">vector</span><span class="p">(),</span><span class="w"> </span><span class="n">FLOOR</span><span class="p">,</span><span class="w"> </span><span class="n">MIN_SEGMENTS</span><span class="p">));</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span>
-<span class="p">}</span></code></pre></figure>
-<p>Since the scores have to be comparable across segments, we base BM25 and embedding calibration on the segment summaries to prevent stale data from skewing the ranking or distorting the search statistics.</p>
-<h4 id="trade-offs"><a class="anchor" href="#trade-offs" aria-label="Link to this section">#</a>Trade-offs</h4>
-<p>Even though a small hot tier saves memory and time to open, it covers only a little history, so we compensate with routing. Routing can still miss a needed segment so I measured it as a &quot;miss rate&quot;. Loading a cold segment also has a latency cost, so a cache smaller than the working set of routed segments can result in thrashing (wasting latency evicting and refetching).</p>
-<h3 id="handling-large-inputs"><a class="anchor" href="#handling-large-inputs" aria-label="Link to this section">#</a>Handling Large Inputs</h3>
-<p>One of my biggest annoyances is the lack of user feedback when performing large tasks such as processing a huge file. When traversing the chunks of large inputs, I feed a large file (whether it's a tool result or pasted document) in appended chunks one at a time instead of one long silent read. Each chunk boundary acts as a heartbeat/progress report and a check point where the read can be stopped, or yielded.</p>
-<p>There are two modes I see:</p>
-<ul>
-<li>In <strong>comprehend</strong> mode, the model reads part by part and writes short notes that stay in the conversation and survive being pruned.</li>
-<li>In <strong>ingest</strong> mode, no model calls are made. A bounded CPU pool files the parts into memory, running a window ahead, staging the content so that nothing is lost and nothing is missed and the parts are easily recallable before the model gets to them.</li>
-</ul>
-<p>Cost is controlled by implementing two rules:</p>
-<ul>
-<li>The feed must be append-only. Earlier content is never rewritten while a read is open. This allows us to maximize on the already cached prefix. You see, we shouldn't sacrifice speed just for the benefit of granularity. Chunking doesn't cost any more than reading the whole document so we simply use the chunk size to pave the way. This is achieved by creating a semantic map essentially before taking a step forward. We segment, index, then stage the index - this is what I meant by &quot;<em>an agent doesn't need to know everything - it just has to know how to find what it needs</em>&quot;. Pruning must be held as long as a read is open. When the window budget forces a cut, it requests the whole read at once, so that way there is only one cache break per request, not per step of the model.</li>
-<li>Dynamic chunk sizing: Chunk size is determined by time to first token not by throughput. It is the largest size whose median time to first token, appending to a warm cached prefix (reusing the KV cache so I don't have to keep recomputing it), remains under a 2-second threshold. These values come from the desired SLO that I was seeking for my own localized agent. The sizes are calculated as multiples of the server's batch size and implemented as configured or default values.</li>
-</ul>
-<figure class="code bracketed"><figcaption class="hud">java</figcaption><pre tabindex="0"><code class="language-java"><span class="kt">int</span><span class="w"> </span><span class="nf">chooseChunkTokens</span><span class="p">(</span><span class="n">PrefillMeter</span><span class="w"> </span><span class="n">meter</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">targetTtftMs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="p">}</span></code></pre>
+                    </figure>
+                    <p>Since the scores have to be comparable across segments, we base BM25 and embedding calibration on
+                        the segment summaries to prevent stale data from skewing the ranking or distorting the search
+                        statistics.</p>
+                    <h4 id="trade-offs"><a class="anchor" href="#trade-offs"
+                            aria-label="Link to this section">#</a>Trade-offs</h4>
+                    <p>Even though a small hot tier saves memory and time to open, it covers only a little history, so
+                        we compensate with routing. Routing can still miss a needed segment so I measured it as a
+                        &quot;miss rate&quot;. Loading a cold segment also has a latency cost, so a cache smaller than
+                        the working set of routed segments can result in thrashing (wasting latency evicting and
+                        refetching).</p>
+                    <h3 id="handling-large-inputs"><a class="anchor" href="#handling-large-inputs"
+                            aria-label="Link to this section">#</a>Handling Large Inputs</h3>
+                    <p>One of my biggest annoyances is the lack of user feedback when performing large tasks such as
+                        processing a huge file. When traversing the chunks of large inputs, I feed a large file (whether
+                        it's a tool result or pasted document) in appended chunks one at a time instead of one long
+                        silent read. Each chunk boundary acts as a heartbeat/progress report and a check point where the
+                        read can be stopped, or yielded.</p>
+                    <p>There are two modes I see:</p>
+                    <ul>
+                        <li>In <strong>comprehend</strong> mode, the model reads part by part and writes short notes
+                            that stay in the conversation and survive being pruned.</li>
+                        <li>In <strong>ingest</strong> mode, no model calls are made. A bounded CPU pool files the parts
+                            into memory, running a window ahead, staging the content so that nothing is lost and nothing
+                            is missed and the parts are easily recallable before the model gets to them.</li>
+                    </ul>
+                    <p>Cost is controlled by implementing two rules:</p>
+                    <ul>
+                        <li>The feed must be append-only. Earlier content is never rewritten while a read is open. This
+                            allows us to maximize on the already cached prefix. You see, we shouldn't sacrifice speed
+                            just for the benefit of granularity. Chunking doesn't cost any more than reading the whole
+                            document so we simply use the chunk size to pave the way. This is achieved by creating a
+                            semantic map essentially before taking a step forward. We segment, index, then stage the
+                            index - this is what I meant by &quot;<em>an agent doesn't need to know everything - it just
+                                has to know how to find what it needs</em>&quot;. Pruning must be held as long as a read
+                            is open. When the window budget forces a cut, it requests the whole read at once, so that
+                            way there is only one cache break per request, not per step of the model.</li>
+                        <li>Dynamic chunk sizing: Chunk size is determined by time to first token not by throughput. It
+                            is the largest size whose median time to first token, appending to a warm cached prefix
+                            (reusing the KV cache so I don't have to keep recomputing it), remains under a 2-second
+                            threshold. These values come from the desired SLO that I was seeking for my own localized
+                            agent. The sizes are calculated as multiples of the server's batch size and implemented as
+                            configured or default values.</li>
+                    </ul>
+                    <figure class="code bracketed">
+                        <figcaption class="hud">java</figcaption>
+                        <pre tabindex="0"><code class="language-java"><span class="kt">int</span><span class="w"> </span><span class="nf">chooseChunkTokens</span><span class="p">(</span><span class="n">PrefillMeter</span><span class="w"> </span><span class="n">meter</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">targetTtftMs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">best</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DEFAULT_TOKENS</span><span class="p">;</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BATCH</span><span class="p">;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">MAX_MULTIPLE</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">BATCH</span><span class="p">;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">BATCH</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">ttft</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">median</span><span class="p">(</span><span class="n">meter</span><span class="p">.</span><span class="na">measureAppend</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">REPEATS</span><span class="p">));</span><span class="w"> </span><span class="c1">// warm cached prefix</span>
@@ -228,378 +636,660 @@
 <span class="w">    </span><span class="n">best</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">best</span><span class="p">;</span>
-<span class="p">}</span></code></pre></figure>
-<p>As there are different chunking strategies, I chose <strong>semantic</strong> where possible. Content is split by document sections, paragraphs, or lines respectively. Never inside of a line or token. The <em>packer</em> fills each chunk up to the target at the best break that fits - essentially the <em>Nearest Valid Breakpoint</em>. The tradeoff here is that a small model sees a document in pieces and relies on its own notes to keep context continuity. We essentially refuse to &quot;fragment a thought&quot;. Instead, it looks for natural seams (the ends of sentences and paragraphs). This minimizes the chances of slicing through a token.</p>
-<h3 id="knowledge-assimilation"><a class="anchor" href="#knowledge-assimilation" aria-label="Link to this section">#</a>Knowledge Assimilation</h3>
-<p>The issue with the chunked traversal is that it reads the input for the current task at hand and associates it with session material so the contents are <strong>ephemeral</strong> by nature - they'll eventually expire. Sometimes, I actually want the agent to study a book or long reference and make it part of its memory. For that reason METAMEM must define a document lane - a permanent place in memory that can hold entire documents that the agent was asked to learn. The harness is responsible for providing this feature. It can be proxied by a tool too, but at the end of the day, what is learned gets recalled the normal way. The harness/tool converts the document to text (for example PDF to Markdown, or speech to text), splits it at the same nearest valid breakpoint, and stores each part as an <strong>established</strong> record in the document lane (no TTL). Ordinary per-turn recall can now retrieve passages from it like any other record. As a result, learning adds a write path, not a new read path, and memory is still recalled into the prompt rather than being called as a tool.</p>
-<p>It's important to note that images stay in place as markers. The reason for this is that when a vision model is available, each embedded image is described slightly differently not just due to the non-determinism of the model, but it could be due to model add-ons like LoRAs, or even model upgrades. Using a marker allows us to accurately define the &quot;fingerprint&quot; of the document in a more stable manner. If no vision model is available, the markers stand and the agent is simply told it has not seen those images. It falls back instead of refusing, but is honest about why it fell back. Lastly, the tool must return a <strong>receipt</strong> with the title, section, number of parts stored and number of images described. This receipt is used to validate any claims the agent makes about what it learned against the receipt. I would also suggest that while it studies it reports progress chunk by chunk instead of going silent - the same reason I argue that chunk boundaries are heartbeats.</p>
-<h3 id="per-session-records-and-forgetting"><a class="anchor" href="#per-session-records-and-forgetting" aria-label="Link to this section">#</a>Per-session Records and Forgetting</h3>
-<p>Records are attributed to the session(s) that produced them. Think about it like referential integrity. Deleting a session erases its records with a few exceptions:</p>
-<ul>
-<li>Records still referenced by another live session stay</li>
-<li>Records that belong to the agent as a whole stay. I call these initial imprints (a nod to Dollhouse, 2009). More on these probably in subsequent writings.</li>
-</ul>
-<h3 id="multiple-personality-order"><a class="anchor" href="#multiple-personality-order" aria-label="Link to this section">#</a>Multiple Personality Order</h3>
-<p>This section gives a little more insight into why METAMEM was created. Character representation.</p>
-<p>The same memory design can actually hold more than one point of view. I tested this with a story director by having one model voice several characters in a chapter instead of the initial design of one agent per character. I encountered two issues immediately in that setting:</p>
-<ul>
-<li>The voices (the way they speak) begin to drift toward each other the more they interact with each other</li>
-<li>A character says something it technically shouldn't know yet because it hasn't been revealed to them. However the director has the entire story in its context, so this was bound to happen.</li>
-</ul>
-<p>Instead, we allow the director to hold each character's identity and their associated memory as data:</p>
-<ul>
-<li>Core Identity: Each character has a short, frozen description of who they are and how they speak. It is re-asserted on every turn, not only at the start.</li>
-<li>Memory Partition: Each character has its own memory partition. A story beat (as is called in film making) is written to a character's partition IFF that character witnessed it or was told about it, and recall for that character's lines searches only that partition.</li>
-<li>Grounding check: A character's claims about past events are checked against its own partition. A line that fails gets up to one revision pass.</li>
-</ul>
-<p>My initial hypothesis was that the identity core would address both voice drift and partition leaks. The experiment in the evaluation supports the second part, but not the first.</p>
-</section>
-<section aria-labelledby="evaluation"><p class="eyebrow hud" aria-hidden="true">06 · Evaluation</p>
-<h2 id="evaluation"><a class="anchor" href="#evaluation" aria-label="Link to this section">#</a>Evaluation</h2>
-<h3 id="methodology"><a class="anchor" href="#methodology" aria-label="Link to this section">#</a>Methodology</h3>
-<h4 id="setup"><a class="anchor" href="#setup" aria-label="Link to this section">#</a>Setup</h4>
-<p>For the tiered-versus-flat evaluation I used an offline copy of a real agent memory: 7,686 records (6,260 live and 1,426 stale ephemeral, or 18.6 percent), 616.8 MiB as a flat file, covering about nine days. The copy was verified byte-identical by checksum before and after migration, and the source was never opened. A second, smaller trial used a copy of 837 records (90.2 MiB, about 2 days) to study a hot-tier size cap. Embeddings had 384 dimensions. Timings come from one desktop machine with a local file system. The agent ran on a consumer 16 GB GPU with a 9B to 35B-class local model, but the memory trials themselves are CPU and disk work and do not call the model.</p>
-<p>Workload. Each trial used 48 probe queries, built from the records' own topic, tag and keyword text and spread across age bins, so every query has a known target somewhere in history. The probes are synthetic. Neither a model nor a person judged answer quality.</p>
-<h4 id="metrics"><a class="anchor" href="#metrics" aria-label="Link to this section">#</a>Metrics</h4>
-<ul>
-<li><strong>Open time</strong>. Wall time to open the store and make it ready to answer a query.</li>
-<li><strong>Top-k overlap</strong>. For each probe, the fraction of the flat store's top-k results that the tiered store also returns, averaged over probes. I report it separately for the lexical pass and the dense pass, at k = 10 (and k = 5 in the hot-cap trial). A tie-aware variant treats records with exactly equal scores as interchangeable.</li>
-<li><strong>Floor crossings</strong>. Among records in the flat top-10 that both configurations return, the number whose score falls on different sides of a similarity or score floor. I report them as lost and gained. The target is zero.</li>
-<li><strong>Routing miss rate</strong>. The share of probes for which routing skipped a segment needed to reproduce the flat answer. The target is at most 2 percent.</li>
-<li><strong>Latency.</strong> Median (p50) and 95th percentile (p95) per probe.</li>
-<li><strong>Gates</strong>. I judged a configuration ready only if lexical top-10 overlap was at least 0.98, dense top-10 overlap at least 0.97, floor crossings were zero and the routing miss rate was at most 2 percent.</li>
-<li><strong>Procedure</strong>. The flat store is the reference. I built each tiered configuration by copying the flat store with a verified migration tool, then queried it with the same probes through the same retrieval code and default thresholds. Between runs I fixed the defects found in the previous run in the prototype and repeated the comparison. So the first table is a sequence of before-and-after steps, not independent trials.</li>
-</ul>
-<h3 id="results-tiered-store-against-a-flat-store"><a class="anchor" href="#results-tiered-store-against-a-flat-store" aria-label="Link to this section">#</a>Results: tiered store against a flat store</h3>
-<figure class="tbl" id="table-1"><figcaption>Table 1. Tiered against flat, across four successive runs (48 probes, 7,686 records).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 1. Tiered against flat, across four successive runs (48 probes, 7,686 records)."><table>
-<thead>
-<tr>
-<th>Run</th>
-<th>Open time (flat / tiered)</th>
-<th>Lexical top-10 overlap</th>
-<th>Dense top-10 overlap</th>
-<th>Dense floor crossings (lost / gained)</th>
-<th>Routing misses</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1. Default cache sizes</td>
-<td>13.0 s / 0.47 s</td>
-<td>0.017</td>
-<td>0.129</td>
-<td>8 / 0</td>
-<td>0 of 48</td>
-</tr>
-<tr>
-<td>2. Cache above working set</td>
-<td>14.3 s / 0.43 s</td>
-<td>0.940</td>
-<td>0.800</td>
-<td>1 / 1</td>
-<td>0 of 48</td>
-</tr>
-<tr>
-<td>3. Stale records excluded</td>
-<td>10.6 s / 0.15 s</td>
-<td>0.967</td>
-<td>0.985</td>
-<td>0 / 0</td>
-<td>0 of 48</td>
-</tr>
-<tr>
-<td>4. Deterministic tie order</td>
-<td>10.8 s / 0.14 s</td>
-<td>1.000</td>
-<td>0.985</td>
-<td>0 / 0</td>
-<td>0 of 48</td>
-</tr>
-</tbody>
-</table></div></div></figure>
-<p><strong>Addressing stale ephemeral records and deterministic tie-ordering turned out to be the key to fixing retrieval discrepancies between my flat and tiered prototypes.</strong></p>
-<ul>
-<li><strong>Initial Baseline:</strong> My first run hit a wall with cache eviction in the flat store (it evicted ~50% of live records), causing low overlap across both configurations.</li>
-<li><strong>Working Set Expansion:</strong> When I pushed the cache size above the working set, it highlighted the real performance gap - lexical overlap reached 0.940 and dense overlap was 0.800, with 1 lost and 1 gained floor crossing.</li>
-<li><strong>Stale Record Exclusion:</strong> I noticed 1,426 stale ephemeral records copied over during migration had inflated the document count from 6,260 to 7,686. Filtering them out boosted dense overlap to 0.985 and completely eliminated floor crossings.</li>
-<li><strong>Deterministic Ties:</strong> Standardizing the order of BM25 score sums eliminated lexical variance from exact score ties, pushing lexical overlap to a clean 1.000.</li>
-</ul>
-<p><strong>Tiering drastically cut down my startup time and overall storage footprint by loading cold segments strictly when needed.</strong></p>
-<ul>
-<li><strong>Open Time:</strong> Startup latency dropped from ~10.8 s down to ~0.14 s because I only load the hot tier and catalog up front.</li>
-<li><strong>Storage Reduction:</strong> I managed to reduce total stored size from 616.8 MiB to 148.8 MiB (a 4.14× reduction) with a 64 MiB target, and to 154.1 MiB (4.00× reduction) with a 32 MiB target.</li>
-<li><strong>Tier Distribution:</strong> That 148.8 MiB total broke down into 6.00 MiB for the hot tier (111 records covering ~14.4 hours), 130.42 MiB for cold segments (half-precision vectors), and 12.42 MiB for the catalog.</li>
-</ul>
-<p><strong>My per-probe query latency stays on par with the flat baseline once the cache limits are properly sized to hold routed segments.</strong></p>
-<ul>
-<li><strong>Optimal Cache Latency:</strong> With enough cache headroom, latency closely mirrored flat store performance (all-stage p50 of 106.0 ms vs. 104.6 ms; p95 of 151.6 ms vs. 142.2 ms).</li>
-<li><strong>Thrashing Risks:</strong> Running the default 64 MiB cache (smaller than the 130 MiB cold segment working set) caused severe thrashing, pushing my p50 latency to 1.05 s and p95 to 2.9 s.</li>
-<li><strong>Timeout Impacts:</strong> A 400 ms cold-load timeout ended up skipping segments that took 0.5 s to 1.6 s to fetch, showing me that cache limits and timeouts must sit above the expected working set.</li>
-</ul>
-<p><strong>Hot-Only Baseline:</strong> Without routing, hot-only recall recovered almost nothing from the flat baseline (lexical top-10 overlap of 0.08, dense 0.21), primarily because 92% of lexical and 79% of dense top-10 hits resided in cold segments.</p>
-<ul>
-<li><strong>Memory Capping Pitfalls:</strong> Simply capping memory and dropping cold records proved disastrous in my tests, while naive full-segment loading defeated the memory cap's purpose by spiking startup times and consuming about 391 MiB.</li>
-<li><strong>Score Alignment:</strong> Once I excluded stale cold records upfront, score matches aligned within 1e-14, showing me that both routing and stale exclusion are strictly necessary to maintain recall fidelity.</li>
-</ul>
-<h3 id="routing-threshold"><a class="anchor" href="#routing-threshold" aria-label="Link to this section">#</a>Routing Threshold</h3>
-<figure class="tbl" id="table-2"><figcaption>Table 2. Lexical routing threshold sweep, before the tie fix (48 probes, 7,686 records).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 2. Lexical routing threshold sweep, before the tie fix (48 probes, 7,686 records)."><table>
-<thead>
-<tr>
-<th>Routing IDF threshold</th>
-<th>Lexical top-10 overlap</th>
-<th>Latency p50 / p95</th>
-<th>Segments routed (mean)</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>2.0 (default)</td>
-<td>0.9646</td>
-<td>17.6 / 39.7 ms</td>
-<td>14.44</td>
-</tr>
-<tr>
-<td>1.0</td>
-<td>0.9625</td>
-<td>15.5 / 36.6 ms</td>
-<td>14.69</td>
-</tr>
-<tr>
-<td>0.5</td>
-<td>0.9708</td>
-<td>16.0 / 36.1 ms</td>
-<td>14.73</td>
-</tr>
-<tr>
-<td>0.0</td>
-<td>0.9750</td>
-<td>15.7 / 35.6 ms</td>
-<td>14.73</td>
-</tr>
-</tbody>
-</table></div></div></figure>
-<p>Lowering the threshold gave small, unpredictable gains in lexical overlap. At a threshold of zero, the remaining gap was neither routing nor scoring. The three worst probes had exact BM25 ties across their top-10, and different subsets of the tied records came back between runs, even for identical query text. Since a deterministic order fixes this at the default setting, I kept the default.</p>
-<h3 id="write-amplification-with-pointer-stubs"><a class="anchor" href="#write-amplification-with-pointer-stubs" aria-label="Link to this section">#</a>Write Amplification with Pointer Stubs</h3>
-<p>When old tool results are pruned and offloaded to memory, the pruned content is stubbed with its exact pointer and each body is written once, keyed by its content. Before this, the stateless pruner re-offloaded the same stale results on every model call.</p>
-<figure class="tbl" id="table-3"><figcaption>Table 3. Write amplification in one long tool loop (a 150-call turn over a 55 MB store).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 3. Write amplification in one long tool loop (a 150-call turn over a 55 MB store)."><table>
-<thead>
-<tr>
-<th>Measure</th>
-<th>Before</th>
-<th>After</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Rewrites of the store per model call</td>
-<td>86</td>
-<td>0</td>
-</tr>
-<tr>
-<td>Time per step</td>
-<td>about 47 s</td>
-<td>about 13 ms (same as an empty store)</td>
-</tr>
-</tbody>
-</table></div></div></figure>
-<p>The cost fell to the level of an empty store because there is nothing left to write. The pointer in the stub also lets the model fetch the pruned content by id instead of re-running the tool.</p>
-<h3 id="chunk-size-and-time-to-first-token"><a class="anchor" href="#chunk-size-and-time-to-first-token" aria-label="Link to this section">#</a>Chunk Size and Time to First Token</h3>
-<figure class="tbl" id="table-4"><figcaption>Table 4. Cold prefill time for one appended chunk against chunk size.</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 4. Cold prefill time for one appended chunk against chunk size."><table>
-<thead>
-<tr>
-<th>Chunk size (tokens)</th>
-<th>Time to first token</th>
-<th>Prefill throughput</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>2,048</td>
-<td>2.35 s</td>
-<td>870 tokens/s</td>
-</tr>
-<tr>
-<td>4,096</td>
-<td>3.98 s</td>
-<td>1,029 tokens/s</td>
-</tr>
-<tr>
-<td>8,192</td>
-<td>7.07 s</td>
-<td>1,159 tokens/s</td>
-</tr>
-</tbody>
-</table></div></div></figure>
-<p>Time to first token grows almost linearly with chunk size, while throughput improves only slowly, so the largest chunk is not the best one. With a 2 s target, the probe picks 2,048 tokens on this hardware. The same prototype logged what a prompt-cache miss costs: re-reading a 49k-token prompt from scratch took about 45 s. That is why append-only feeding matters.</p>
-<h3 id="keeping-the-working-set"><a class="anchor" href="#keeping-the-working-set" aria-label="Link to this section">#</a>Keeping the Working Set</h3>
-<p>I replayed the recorded 178-call session through the pruner and compared age-only pruning with a rule that identifies reads by file and range, marks reads superseded or stale, and keeps the files currently in use verbatim. The replay removes re-reads the model would not have made. Token counts are estimated at four characters per token.</p>
-<figure class="tbl" id="table-5"><figcaption>Table 5. Replay of one recorded session, same intents (estimated tokens).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 5. Replay of one recorded session, same intents (estimated tokens)."><table>
-<thead>
-<tr>
-<th>Measure</th>
-<th>Age-only pruning</th>
-<th>Working-set rule</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Model calls</td>
-<td>176</td>
-<td>154</td>
-</tr>
-<tr>
-<td>Total tokens (estimated)</td>
-<td>1,479,725</td>
-<td>1,379,621</td>
-</tr>
-<tr>
-<td>Prefill tokens (estimated)</td>
-<td>133,826</td>
-<td>120,958</td>
-</tr>
-<tr>
-<td>Forced re-reads</td>
-<td>32</td>
-<td>10</td>
-</tr>
-<tr>
-<td>Average request (tokens)</td>
-<td>8,407</td>
-<td>8,958</td>
-</tr>
-<tr>
-<td>Peak request (tokens)</td>
-<td>15,855</td>
-<td>17,646</td>
-</tr>
-<tr>
-<td>Prefix rewrites</td>
-<td>40</td>
-<td>31</td>
-</tr>
-</tbody>
-</table></div></div></figure>
-<p>The working-set rule cut model calls by 12.5 percent, total tokens by 7 percent and prefill by 10 percent, and it reduced forced re-reads from 32 to 10. The price was a larger average request (about 550 tokens more) and a larger peak (about 1.8k tokens more). The optimal working set on my hardware lies between 4,500 and 6,000 tokens. Any less and we re-read too often; any more and the extra context costs more than the re-reads save.</p>
-<h3 id="learning-a-document"><a class="anchor" href="#learning-a-document" aria-label="Link to this section">#</a>Learning a Document</h3>
-<p>I checked the document lane end to end with an illustrated book. The agent learned it in 24 parts and reported its progress part by part. In a new conversation that shared no context with the first, it recalled passages from the book, and the stored description of an embedded image matched the real picture and an unseen image was reported as unseen.</p>
-<h3 id="several-characters-with-partitioned-memory"><a class="anchor" href="#several-characters-with-partitioned-memory" aria-label="Link to this section">#</a>Several Characters with Partitioned Memory</h3>
-<p><strong>Setup.</strong> I replayed finished story chapters through a director that voices several characters, so every variant writes the same scenes from the same inputs. I compared four variants, each adding one part to the one before:</p>
-<ul>
-<li><strong>Baseline.</strong> The director with the chapter and nothing else.</li>
-<li><strong>A.</strong> A frozen identity core per character, re-asserted every turn.</li>
-<li><strong>A+B.</strong> A, plus a memory partition per character: each character recalls only what it witnessed or was told.</li>
-<li><strong>A+B+C.</strong> A+B, plus the grounding check: a character's claims are checked against its own memory, with one revision pass.</li>
-</ul>
-<p>The director was a small Gemma 4 model (the E4B class). I ran four chapters with three seeds each, so 12 runs per variant. A separate 14B instruct model judged the lines at temperature 0, and I also measured embedding similarity between characters' lines.</p>
-<p><strong>Metrics.</strong></p>
-<ul>
-<li>The <strong>knowledge leak rate</strong> is the share of lines in which a character refers to something it did not witness and was not told.</li>
-<li><strong>Judge stability</strong> is the judge's 1 to 5 score for how well a character keeps its own voice and personality.</li>
-<li><strong>Inter-character separation</strong> is an embedding distance between different characters' lines, so higher means the voices are further apart.</li>
-<li>The <em>canon contradiction rate</em> (the share of lines that contradict established story facts) was 0% in every run across all models and variants (0 of 1,452 lines), so it is not shown in the table. A second judge flagged 5.8% of those lines as contradictions, which suggests the primary check under-detects them; I treat contradiction as unmeasured rather than absent. All results are weighted by line count across runs.</li>
-</ul>
-<figure class="tbl" id="table-6"><figcaption>Table 6. Several characters on one director, by variant (small Gemma 4 model, four chapters, 12 runs per variant, line-weighted).</figcaption><div class="frame bracketed"><div class="tbl-scroll" tabindex="0" role="region" aria-label="Table 6. Several characters on one director, by variant (small Gemma 4 model, four chapters, 12 runs per variant, line-weighted)."><table>
-<thead>
-<tr>
-<th>Variant</th>
-<th>Knowledge leak rate</th>
-<th>Judge stability (1 to 5)</th>
-<th>Inter-character separation</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Baseline</td>
-<td>0.321</td>
-<td>3.96</td>
-<td>0.124</td>
-</tr>
-<tr>
-<td>A (identity core)</td>
-<td>0.303</td>
-<td>3.90</td>
-<td>0.164</td>
-</tr>
-<tr>
-<td>A+B (plus memory partition)</td>
-<td>0.042</td>
-<td>3.93</td>
-<td>0.420</td>
-</tr>
-<tr>
-<td>A+B+C (plus grounding check)</td>
-<td>0.021</td>
-<td>3.92</td>
-<td>0.422</td>
-</tr>
-</tbody>
-</table></div></div></figure>
-<p><strong>Memory partitioning produced the most significant performance improvements in my multi-character setup.</strong></p>
-<ul>
-<li><strong>Knowledge Leak Reduction:</strong> Adding memory partitioning cut the knowledge leak rate from 0.303 to 0.042, about 7.6 times fewer leaks than the baseline's 0.321 (about 15 times fewer, 0.021, once the grounding check is added).</li>
-<li><strong>Inter-Character Separation:</strong> Partitioning raised inter-character separation from 0.164 to 0.420, about 3.4 times the baseline's 0.124.</li>
-<li><strong>Identity Core Impact:</strong> The identity core on its own barely changed anything: leaks fell slightly from 0.321 to 0.303, while separation rose only a little.</li>
-<li><strong>Grounding Check:</strong> The grounding check halved the remaining leaks from 0.042 to 0.021 from a small base, though it did not alter separation.</li>
-<li><strong>Judge Stability and Canon Metrics:</strong> Judged stability remained flat across all four variants between 3.90 and 3.96 - which I interpret as the judge scale being too coarse or saturated rather than an absence of voice changes, given the large shift in separation. Canon contradiction rate registered at 0% across all arms, failing to differentiate the variants.</li>
-</ul>
-<p><strong>Comparing partitioned memory against per-character fine-tuning highlighted key trade-offs in model behavior.</strong></p>
-<ul>
-<li><strong>Fine-Tuned Adapter Baseline:</strong> I trained a fine-tuned LoRA adapter per character on 8B-class base models with no memory across three chapters, yielding a leak rate of 0.062 and separation of 0.444.</li>
-<li><strong>Small Base Model Parity:</strong> The small base model using partitioned memory matched the fine-tuned adapters on separation (0.420 vs. 0.444) while leaking less (0.042, or 0.021 with grounding, vs. 0.062).</li>
-<li><strong>Adapter Overlays:</strong> Adding identity cores, partitions, or grounding checks on top of fine-tuned adapters unexpectedly raised leak rates to between 0.13 and 0.20, an effect I don't yet have an explanation for.</li>
-</ul>
-<p><strong>Preliminary evaluations on larger models indicate similar positive trends when applying memory partitions.</strong></p>
-<ul>
-<li><strong>MoE Leak Reduction:</strong> A 26B mixture-of-experts director tested on a single chapter saw its leak rate fall from 0.40 at baseline down to 0.045 with partitioning enabled.</li>
-<li><strong>Directional Consistency:</strong> While this aligns with findings from the smaller model, I treat these 26B findings as preliminary due to the single-chapter scope and low run count (I only wrote one chapter of my story so far and I have a lot more important things to do other than writing new chapters just for testing - as attractive and peaceful as it sounds).</li>
-</ul>
-<p><strong>My primary takeaway is that information access is fundamentally a memory management problem best solved outside model weights.</strong></p>
-<ul>
-<li><strong>Harness-Level Resolution:</strong> Memory partitioning resolves what characters know and keeps voices distinct without requiring weight modification, supporting the principle of acting larger through the harness first.</li>
-<li><strong>Methodological Caveats:</strong> These findings are limited by small sample sizes, reliance on a single story/judge, and incomplete chapter coverage in the adapter and 26B model test arms.</li>
-</ul>
-</section>
-<section aria-labelledby="discussion"><p class="eyebrow hud" aria-hidden="true">07 · Discussion</p>
-<h2 id="discussion"><a class="anchor" href="#discussion" aria-label="Link to this section">#</a>Discussion</h2>
-<h3 id="what-the-evidence-suggests"><a class="anchor" href="#what-the-evidence-suggests" aria-label="Link to this section">#</a>What the Evidence Suggests</h3>
-<ul>
-<li><strong>Tiering is viable.</strong> A hot/cold store with segment routing and stale exclusion reproduced flat recall on this workload, opened about 75 times faster and used about a quarter of the bytes.</li>
-<li><strong>Exact pointers remove a class of cost.</strong> Writing each pruned body once, keyed by content, removed the repeated writes entirely.</li>
-<li><strong>Chunk size is a latency decision.</strong> Time to first token is close to linear in chunk size on this hardware, and the probe makes the choice automatic.</li>
-<li><strong>Partitioned memory keeps characters apart.</strong> Giving each character its own memory partition cut knowledge leaks about 7.6 times (about 15 times with the grounding check) and raised voice separation about 3.4 times. A small base model with partitioned memory matched per-character fine-tuned adapters on separation and leaked less.</li>
-</ul>
-<h3 id="known-caveats"><a class="anchor" href="#known-caveats" aria-label="Link to this section">#</a>Known Caveats</h3>
-<ul>
-<li><strong>Proof-of-Concept.</strong> Given that these results stem from a single implementation and environment, they should be viewed as a proof-of-concept rather than a generalized or broad-scale benchmark.</li>
-<li><strong>Small N.</strong> 48 probes per trial, and the second trial covers only about two days of history. Differences in the third decimal place are not meaningful.</li>
-<li><strong>Synthetic probes.</strong> The probes are built from the records' own topic, tag and keyword text. That favours lexical retrieval and does not model real user questions.</li>
-<li><strong>Overlap is a proxy.</strong> The evaluation measures agreement with the flat store, not answer quality. I assumed the flat store is the right reference, and it may not be.</li>
-<li><strong>Simulation and defaults.</strong> The hot-cap trial simulated cap placement and used default thresholds and an in-memory backend for the hot tier and catalog, so its open times are a floor. I did not measure network latency for query embeddings.</li>
-<li><strong>One story, one judge.</strong> The multi-character experiment used one story, one judge model and few runs per arm. The comparison arms were thinner than the small-model arm: the adapter arm covered three of the four chapters, not every adapter variant got all three seeds, and the 26B arm covered one chapter. The judge's stability scores did not separate the variants, so that measure may be saturated.</li>
-</ul>
-<h3 id="negative-and-inconclusive-results"><a class="anchor" href="#negative-and-inconclusive-results" aria-label="Link to this section">#</a>Negative and Inconclusive Results</h3>
-<ul>
-<li><strong>No task-success measurement.</strong> I found no end-to-end measure of whether the agent answered better with METAMEM in the prototype's records. My claims about answer quality are design arguments, not results. The multi-character experiment measures behaviour on one narrow task, but it is not a task-success benchmark either.</li>
-<li><strong>Initial tiered runs failed the gates.</strong> The first configuration with a sufficient cache failed the lexical, dense and floor gates (0.940, 0.800, one crossing), and the default configuration thrashed. The final configuration passed only after I fixed two defects (stale records in statistics, nondeterministic tie order).</li>
-<li><strong>Residual dense overlap.</strong> Dense overlap stopped at 0.985 and I can't explain the remainder.</li>
-<li><strong>Hot cap not yet adopted.</strong> An 8 MiB hot tier loses most recall without routing, and I had to repeat the cap trial with routing before I considered the tiered store ready. The right hot-tier size is still open.</li>
-<li><strong>Working-set rule trades tokens for fewer calls.</strong> It increases request size, and the best setting depends on the session, so it is not a free improvement.</li>
-<li><strong>The identity core alone did little.</strong> Re-asserting a frozen identity on every turn barely moved leaks or separation in the multi-character experiment. I expected it to fix voice drift, and on these measures it did not.</li>
-<li><strong>Memory on top of fine-tuned adapters made leaks worse.</strong> Adding the identity core, the partition or the grounding check to per-character adapters raised the leak rate from 0.062 to between 0.13 and 0.20, and I can't explain that yet.</li>
-<li><strong>Re-learning a document duplicates it.</strong> Learning the same document a second time stores a second copy instead of replacing the first.</li>
-</ul>
-</section>
-<section aria-labelledby="conclusion"><p class="eyebrow hud" aria-hidden="true">08 · Conclusion</p>
-<h2 id="conclusion"><a class="anchor" href="#conclusion" aria-label="Link to this section">#</a>Conclusion</h2>
-<p>METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt. The prototype shows that the storage side can scale (a tiered store matching flat recall at a fraction of the open time and size), that pointers can remove write amplification, and that large inputs can be traversed without a long silent stall. It does not yet show that agents answer better. That is a gap which I acknowledge. I personally believe that how well an agent answers is based on the model and strongly influenced by, but not limited to, the number of parameters. The multi-character experiment is a narrow step toward closing it. Partitioning memory by point of view changed what a small model's characters knew and how distinct they sounded, far more than an identity prompt did, and about as much as fine-tuning did. I believe this is the first step of many for democratizing AI and making small open-weight models more useful to more people.</p>
-</section>
+<span class="p">}</span></code></pre>
+                    </figure>
+                    <p>As there are different chunking strategies, I chose <strong>semantic</strong> where possible.
+                        Content is split by document sections, paragraphs, or lines respectively. Never inside of a line
+                        or token. The <em>packer</em> fills each chunk up to the target at the best break that fits -
+                        essentially the <em>Nearest Valid Breakpoint</em>. The tradeoff here is that a small model sees
+                        a document in pieces and relies on its own notes to keep context continuity. We essentially
+                        refuse to &quot;fragment a thought&quot;. Instead, it looks for natural seams (the ends of
+                        sentences and paragraphs). This minimizes the chances of slicing through a token.</p>
+                    <h3 id="knowledge-assimilation"><a class="anchor" href="#knowledge-assimilation"
+                            aria-label="Link to this section">#</a>Knowledge Assimilation</h3>
+                    <p>The issue with the chunked traversal is that it reads the input for the current task at hand and
+                        associates it with session material so the contents are <strong>ephemeral</strong> by nature -
+                        they'll eventually expire. Sometimes, I actually want the agent to study a book or long
+                        reference and make it part of its memory. For that reason METAMEM must define a document lane -
+                        a permanent place in memory that can hold entire documents that the agent was asked to learn.
+                        The harness is responsible for providing this feature. It can be proxied by a tool too, but at
+                        the end of the day, what is learned gets recalled the normal way. The harness/tool converts the
+                        document to text (for example PDF to Markdown, or speech to text), splits it at the same nearest
+                        valid breakpoint, and stores each part as an <strong>established</strong> record in the document
+                        lane (no TTL). Ordinary per-turn recall can now retrieve passages from it like any other record.
+                        As a result, learning adds a write path, not a new read path, and memory is still recalled into
+                        the prompt rather than being called as a tool.</p>
+                    <p>It's important to note that images stay in place as markers. The reason for this is that when a
+                        vision model is available, each embedded image is described slightly differently not just due to
+                        the non-determinism of the model, but it could be due to model add-ons like LoRAs, or even model
+                        upgrades. Using a marker allows us to accurately define the &quot;fingerprint&quot; of the
+                        document in a more stable manner. If no vision model is available, the markers stand and the
+                        agent is simply told it has not seen those images. It falls back instead of refusing, but is
+                        honest about why it fell back. Lastly, the tool must return a <strong>receipt</strong> with the
+                        title, section, number of parts stored and number of images described. This receipt is used to
+                        validate any claims the agent makes about what it learned against the receipt. I would also
+                        suggest that while it studies it reports progress chunk by chunk instead of going silent - the
+                        same reason I argue that chunk boundaries are heartbeats.</p>
+                    <h3 id="per-session-records-and-forgetting"><a class="anchor"
+                            href="#per-session-records-and-forgetting"
+                            aria-label="Link to this section">#</a>Per-session Records and Forgetting</h3>
+                    <p>Records are attributed to the session(s) that produced them. Think about it like referential
+                        integrity. Deleting a session erases its records with a few exceptions:</p>
+                    <ul>
+                        <li>Records still referenced by another live session stay</li>
+                        <li>Records that belong to the agent as a whole stay. I call these initial imprints (a nod to
+                            Dollhouse, 2009). More on these probably in subsequent writings.</li>
+                    </ul>
+                    <h3 id="multiple-personality-order"><a class="anchor" href="#multiple-personality-order"
+                            aria-label="Link to this section">#</a>Multiple Personality Order</h3>
+                    <p>This section gives a little more insight into why METAMEM was created. Character representation.
+                    </p>
+                    <p>The same memory design can actually hold more than one point of view. I tested this with a story
+                        director by having one model voice several characters in a chapter instead of the initial design
+                        of one agent per character. I encountered two issues immediately in that setting:</p>
+                    <ul>
+                        <li>The voices (the way they speak) begin to drift toward each other the more they interact with
+                            each other</li>
+                        <li>A character says something it technically shouldn't know yet because it hasn't been revealed
+                            to them. However the director has the entire story in its context, so this was bound to
+                            happen.</li>
+                    </ul>
+                    <p>Instead, we allow the director to hold each character's identity and their associated memory as
+                        data:</p>
+                    <ul>
+                        <li>Core Identity: Each character has a short, frozen description of who they are and how they
+                            speak. It is re-asserted on every turn, not only at the start.</li>
+                        <li>Memory Partition: Each character has its own memory partition. A story beat (as is called in
+                            film making) is written to a character's partition IFF that character witnessed it or was
+                            told about it, and recall for that character's lines searches only that partition.</li>
+                        <li>Grounding check: A character's claims about past events are checked against its own
+                            partition. A line that fails gets up to one revision pass.</li>
+                    </ul>
+                    <p>My initial hypothesis was that the identity core would address both voice drift and partition
+                        leaks. The experiment in the evaluation supports the second part, but not the first.</p>
+                    <p> <em>From this point on, we get to the numbers. Feel free to skip to the conclusion if this is
+                            not
+                            your cup of tea. However, I must include it for completeness.</em></p>
+                </section>
+                <section aria-labelledby="evaluation">
+                    <p class="eyebrow hud" aria-hidden="true">06 · Evaluation</p>
+                    <h2 id="evaluation"><a class="anchor" href="#evaluation"
+                            aria-label="Link to this section">#</a>Evaluation</h2>
+                    <h3 id="methodology"><a class="anchor" href="#methodology"
+                            aria-label="Link to this section">#</a>Methodology</h3>
+                    <h4 id="setup"><a class="anchor" href="#setup" aria-label="Link to this section">#</a>Setup</h4>
+                    <p>For the tiered-versus-flat evaluation I used an offline copy of a real agent memory: 7,686
+                        records (6,260 live and 1,426 stale ephemeral, or 18.6 percent), 616.8 MiB as a flat file,
+                        covering about nine days. The copy was verified byte-identical by checksum before and after
+                        migration, and the source was never opened. A second, smaller trial used a copy of 837 records
+                        (90.2 MiB, about 2 days) to study a hot-tier size cap. Embeddings had 384 dimensions. Timings
+                        come from one desktop machine with a local file system. The agent ran on a consumer 16 GB GPU
+                        with a 9B to 35B-class local model, but the memory trials themselves are CPU and disk work and
+                        do not call the model.</p>
+                    <p>Workload. Each trial used 48 probe queries, built from the records' own topic, tag and keyword
+                        text and spread across age bins, so every query has a known target somewhere in history. The
+                        probes are synthetic. Neither a model nor a person judged answer quality.</p>
+                    <h4 id="metrics"><a class="anchor" href="#metrics" aria-label="Link to this section">#</a>Metrics
+                    </h4>
+                    <ul>
+                        <li><strong>Open time</strong>. Wall time to open the store and make it ready to answer a query.
+                        </li>
+                        <li><strong>Top-k overlap</strong>. For each probe, the fraction of the flat store's top-k
+                            results that the tiered store also returns, averaged over probes. I report it separately for
+                            the lexical pass and the dense pass, at k = 10 (and k = 5 in the hot-cap trial). A tie-aware
+                            variant treats records with exactly equal scores as interchangeable.</li>
+                        <li><strong>Floor crossings</strong>. Among records in the flat top-10 that both configurations
+                            return, the number whose score falls on different sides of a similarity or score floor. I
+                            report them as lost and gained. The target is zero.</li>
+                        <li><strong>Routing miss rate</strong>. The share of probes for which routing skipped a segment
+                            needed to reproduce the flat answer. The target is at most 2 percent.</li>
+                        <li><strong>Latency.</strong> Median (p50) and 95th percentile (p95) per probe.</li>
+                        <li><strong>Gates</strong>. I judged a configuration ready only if lexical top-10 overlap was at
+                            least 0.98, dense top-10 overlap at least 0.97, floor crossings were zero and the routing
+                            miss rate was at most 2 percent.</li>
+                        <li><strong>Procedure</strong>. The flat store is the reference. I built each tiered
+                            configuration by copying the flat store with a verified migration tool, then queried it with
+                            the same probes through the same retrieval code and default thresholds. Between runs I fixed
+                            the defects found in the previous run in the prototype and repeated the comparison. So the
+                            first table is a sequence of before-and-after steps, not independent trials.</li>
+                    </ul>
+                    <h3 id="results-tiered-store-against-a-flat-store"><a class="anchor"
+                            href="#results-tiered-store-against-a-flat-store"
+                            aria-label="Link to this section">#</a>Results: tiered store against a flat store</h3>
+                    <figure class="tbl" id="table-1">
+                        <figcaption>Table 1. Tiered against flat, across four successive runs (48 probes, 7,686
+                            records).</figcaption>
+                        <div class="frame bracketed">
+                            <div class="tbl-scroll" tabindex="0" role="region"
+                                aria-label="Table 1. Tiered against flat, across four successive runs (48 probes, 7,686 records).">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Run</th>
+                                            <th>Open time (flat / tiered)</th>
+                                            <th>Lexical top-10 overlap</th>
+                                            <th>Dense top-10 overlap</th>
+                                            <th>Dense floor crossings (lost / gained)</th>
+                                            <th>Routing misses</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>1. Default cache sizes</td>
+                                            <td>13.0 s / 0.47 s</td>
+                                            <td>0.017</td>
+                                            <td>0.129</td>
+                                            <td>8 / 0</td>
+                                            <td>0 of 48</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2. Cache above working set</td>
+                                            <td>14.3 s / 0.43 s</td>
+                                            <td>0.940</td>
+                                            <td>0.800</td>
+                                            <td>1 / 1</td>
+                                            <td>0 of 48</td>
+                                        </tr>
+                                        <tr>
+                                            <td>3. Stale records excluded</td>
+                                            <td>10.6 s / 0.15 s</td>
+                                            <td>0.967</td>
+                                            <td>0.985</td>
+                                            <td>0 / 0</td>
+                                            <td>0 of 48</td>
+                                        </tr>
+                                        <tr>
+                                            <td>4. Deterministic tie order</td>
+                                            <td>10.8 s / 0.14 s</td>
+                                            <td>1.000</td>
+                                            <td>0.985</td>
+                                            <td>0 / 0</td>
+                                            <td>0 of 48</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </figure>
+                    <p><strong>Addressing stale ephemeral records and deterministic tie-ordering turned out to be the
+                            key to fixing retrieval discrepancies between my flat and tiered prototypes.</strong></p>
+                    <ul>
+                        <li><strong>Initial Baseline:</strong> My first run hit a wall with cache eviction in the flat
+                            store (it evicted ~50% of live records), causing low overlap across both configurations.
+                        </li>
+                        <li><strong>Working Set Expansion:</strong> When I pushed the cache size above the working set,
+                            it highlighted the real performance gap - lexical overlap reached 0.940 and dense overlap
+                            was 0.800, with 1 lost and 1 gained floor crossing.</li>
+                        <li><strong>Stale Record Exclusion:</strong> I noticed 1,426 stale ephemeral records copied over
+                            during migration had inflated the document count from 6,260 to 7,686. Filtering them out
+                            boosted dense overlap to 0.985 and completely eliminated floor crossings.</li>
+                        <li><strong>Deterministic Ties:</strong> Standardizing the order of BM25 score sums eliminated
+                            lexical variance from exact score ties, pushing lexical overlap to a clean 1.000.</li>
+                    </ul>
+                    <p><strong>Tiering drastically cut down my startup time and overall storage footprint by loading
+                            cold segments strictly when needed.</strong></p>
+                    <ul>
+                        <li><strong>Open Time:</strong> Startup latency dropped from ~10.8 s down to ~0.14 s because I
+                            only load the hot tier and catalog up front.</li>
+                        <li><strong>Storage Reduction:</strong> I managed to reduce total stored size from 616.8 MiB to
+                            148.8 MiB (a 4.14× reduction) with a 64 MiB target, and to 154.1 MiB (4.00× reduction) with
+                            a 32 MiB target.</li>
+                        <li><strong>Tier Distribution:</strong> That 148.8 MiB total broke down into 6.00 MiB for the
+                            hot tier (111 records covering ~14.4 hours), 130.42 MiB for cold segments (half-precision
+                            vectors), and 12.42 MiB for the catalog.</li>
+                    </ul>
+                    <p><strong>My per-probe query latency stays on par with the flat baseline once the cache limits are
+                            properly sized to hold routed segments.</strong></p>
+                    <ul>
+                        <li><strong>Optimal Cache Latency:</strong> With enough cache headroom, latency closely mirrored
+                            flat store performance (all-stage p50 of 106.0 ms vs. 104.6 ms; p95 of 151.6 ms vs. 142.2
+                            ms).</li>
+                        <li><strong>Thrashing Risks:</strong> Running the default 64 MiB cache (smaller than the 130 MiB
+                            cold segment working set) caused severe thrashing, pushing my p50 latency to 1.05 s and p95
+                            to 2.9 s.</li>
+                        <li><strong>Timeout Impacts:</strong> A 400 ms cold-load timeout ended up skipping segments that
+                            took 0.5 s to 1.6 s to fetch, showing me that cache limits and timeouts must sit above the
+                            expected working set.</li>
+                    </ul>
+                    <p><strong>Hot-Only Baseline:</strong> Without routing, hot-only recall recovered almost nothing
+                        from the flat baseline (lexical top-10 overlap of 0.08, dense 0.21), primarily because 92% of
+                        lexical and 79% of dense top-10 hits resided in cold segments.</p>
+                    <ul>
+                        <li><strong>Memory Capping Pitfalls:</strong> Simply capping memory and dropping cold records
+                            proved disastrous in my tests, while naive full-segment loading defeated the memory cap's
+                            purpose by spiking startup times and consuming about 391 MiB.</li>
+                        <li><strong>Score Alignment:</strong> Once I excluded stale cold records upfront, score matches
+                            aligned within 1e-14, showing me that both routing and stale exclusion are strictly
+                            necessary to maintain recall fidelity.</li>
+                    </ul>
+                    <h3 id="routing-threshold"><a class="anchor" href="#routing-threshold"
+                            aria-label="Link to this section">#</a>Routing Threshold</h3>
+                    <figure class="tbl" id="table-2">
+                        <figcaption>Table 2. Lexical routing threshold sweep, before the tie fix (48 probes, 7,686
+                            records).</figcaption>
+                        <div class="frame bracketed">
+                            <div class="tbl-scroll" tabindex="0" role="region"
+                                aria-label="Table 2. Lexical routing threshold sweep, before the tie fix (48 probes, 7,686 records).">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Routing IDF threshold</th>
+                                            <th>Lexical top-10 overlap</th>
+                                            <th>Latency p50 / p95</th>
+                                            <th>Segments routed (mean)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>2.0 (default)</td>
+                                            <td>0.9646</td>
+                                            <td>17.6 / 39.7 ms</td>
+                                            <td>14.44</td>
+                                        </tr>
+                                        <tr>
+                                            <td>1.0</td>
+                                            <td>0.9625</td>
+                                            <td>15.5 / 36.6 ms</td>
+                                            <td>14.69</td>
+                                        </tr>
+                                        <tr>
+                                            <td>0.5</td>
+                                            <td>0.9708</td>
+                                            <td>16.0 / 36.1 ms</td>
+                                            <td>14.73</td>
+                                        </tr>
+                                        <tr>
+                                            <td>0.0</td>
+                                            <td>0.9750</td>
+                                            <td>15.7 / 35.6 ms</td>
+                                            <td>14.73</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </figure>
+                    <p>Lowering the threshold gave small, unpredictable gains in lexical overlap. At a threshold of
+                        zero, the remaining gap was neither routing nor scoring. The three worst probes had exact BM25
+                        ties across their top-10, and different subsets of the tied records came back between runs, even
+                        for identical query text. Since a deterministic order fixes this at the default setting, I kept
+                        the default.</p>
+                    <h3 id="write-amplification-with-pointer-stubs"><a class="anchor"
+                            href="#write-amplification-with-pointer-stubs" aria-label="Link to this section">#</a>Write
+                        Amplification with Pointer Stubs</h3>
+                    <p>When old tool results are pruned and offloaded to memory, the pruned content is stubbed with its
+                        exact pointer and each body is written once, keyed by its content. Before this, the stateless
+                        pruner re-offloaded the same stale results on every model call.</p>
+                    <figure class="tbl" id="table-3">
+                        <figcaption>Table 3. Write amplification in one long tool loop (a 150-call turn over a 55 MB
+                            store).</figcaption>
+                        <div class="frame bracketed">
+                            <div class="tbl-scroll" tabindex="0" role="region"
+                                aria-label="Table 3. Write amplification in one long tool loop (a 150-call turn over a 55 MB store).">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Measure</th>
+                                            <th>Before</th>
+                                            <th>After</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Rewrites of the store per model call</td>
+                                            <td>86</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Time per step</td>
+                                            <td>about 47 s</td>
+                                            <td>about 13 ms (same as an empty store)</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </figure>
+                    <p>The cost fell to the level of an empty store because there is nothing left to write. The pointer
+                        in the stub also lets the model fetch the pruned content by id instead of re-running the tool.
+                    </p>
+                    <h3 id="chunk-size-and-time-to-first-token"><a class="anchor"
+                            href="#chunk-size-and-time-to-first-token" aria-label="Link to this section">#</a>Chunk Size
+                        and Time to First Token</h3>
+                    <figure class="tbl" id="table-4">
+                        <figcaption>Table 4. Cold prefill time for one appended chunk against chunk size.</figcaption>
+                        <div class="frame bracketed">
+                            <div class="tbl-scroll" tabindex="0" role="region"
+                                aria-label="Table 4. Cold prefill time for one appended chunk against chunk size.">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Chunk size (tokens)</th>
+                                            <th>Time to first token</th>
+                                            <th>Prefill throughput</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>2,048</td>
+                                            <td>2.35 s</td>
+                                            <td>870 tokens/s</td>
+                                        </tr>
+                                        <tr>
+                                            <td>4,096</td>
+                                            <td>3.98 s</td>
+                                            <td>1,029 tokens/s</td>
+                                        </tr>
+                                        <tr>
+                                            <td>8,192</td>
+                                            <td>7.07 s</td>
+                                            <td>1,159 tokens/s</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </figure>
+                    <p>Time to first token grows almost linearly with chunk size, while throughput improves only slowly,
+                        so the largest chunk is not the best one. With a 2 s target, the probe picks 2,048 tokens on
+                        this hardware. The same prototype logged what a prompt-cache miss costs: re-reading a 49k-token
+                        prompt from scratch took about 45 s. That is why append-only feeding matters.</p>
+                    <h3 id="keeping-the-working-set"><a class="anchor" href="#keeping-the-working-set"
+                            aria-label="Link to this section">#</a>Keeping the Working Set</h3>
+                    <p>I replayed the recorded 178-call session through the pruner and compared age-only pruning with a
+                        rule that identifies reads by file and range, marks reads superseded or stale, and keeps the
+                        files currently in use verbatim. The replay removes re-reads the model would not have made.
+                        Token counts are estimated at four characters per token.</p>
+                    <figure class="tbl" id="table-5">
+                        <figcaption>Table 5. Replay of one recorded session, same intents (estimated tokens).
+                        </figcaption>
+                        <div class="frame bracketed">
+                            <div class="tbl-scroll" tabindex="0" role="region"
+                                aria-label="Table 5. Replay of one recorded session, same intents (estimated tokens).">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Measure</th>
+                                            <th>Age-only pruning</th>
+                                            <th>Working-set rule</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Model calls</td>
+                                            <td>176</td>
+                                            <td>154</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Total tokens (estimated)</td>
+                                            <td>1,479,725</td>
+                                            <td>1,379,621</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Prefill tokens (estimated)</td>
+                                            <td>133,826</td>
+                                            <td>120,958</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Forced re-reads</td>
+                                            <td>32</td>
+                                            <td>10</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Average request (tokens)</td>
+                                            <td>8,407</td>
+                                            <td>8,958</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Peak request (tokens)</td>
+                                            <td>15,855</td>
+                                            <td>17,646</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Prefix rewrites</td>
+                                            <td>40</td>
+                                            <td>31</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </figure>
+                    <p>The working-set rule cut model calls by 12.5 percent, total tokens by 7 percent and prefill by 10
+                        percent, and it reduced forced re-reads from 32 to 10. The price was a larger average request
+                        (about 550 tokens more) and a larger peak (about 1.8k tokens more). The optimal working set on
+                        my hardware lies between 4,500 and 6,000 tokens. Any less and we re-read too often; any more and
+                        the extra context costs more than the re-reads save.</p>
+                    <h3 id="learning-a-document"><a class="anchor" href="#learning-a-document"
+                            aria-label="Link to this section">#</a>Learning a Document</h3>
+                    <p>I checked the document lane end to end with an illustrated book. The agent learned it in 24 parts
+                        and reported its progress part by part. In a new conversation that shared no context with the
+                        first, it recalled passages from the book, and the stored description of an embedded image
+                        matched the real picture and an unseen image was reported as unseen.</p>
+                    <h3 id="several-characters-with-partitioned-memory"><a class="anchor"
+                            href="#several-characters-with-partitioned-memory"
+                            aria-label="Link to this section">#</a>Several Characters with Partitioned Memory</h3>
+                    <p><strong>Setup.</strong> I replayed finished story chapters through a director that voices several
+                        characters, so every variant writes the same scenes from the same inputs. I compared four
+                        variants, each adding one part to the one before:</p>
+                    <ul>
+                        <li><strong>Baseline.</strong> The director with the chapter and nothing else.</li>
+                        <li><strong>A.</strong> A frozen identity core per character, re-asserted every turn.</li>
+                        <li><strong>A+B.</strong> A, plus a memory partition per character: each character recalls only
+                            what it witnessed or was told.</li>
+                        <li><strong>A+B+C.</strong> A+B, plus the grounding check: a character's claims are checked
+                            against its own memory, with one revision pass.</li>
+                    </ul>
+                    <p>The director was a small Gemma 4 model (the E4B class). I ran four chapters with three seeds
+                        each, so 12 runs per variant. A separate 14B instruct model judged the lines at temperature 0,
+                        and I also measured embedding similarity between characters' lines.</p>
+                    <p><strong>Metrics.</strong></p>
+                    <ul>
+                        <li>The <strong>knowledge leak rate</strong> is the share of lines in which a character refers
+                            to something it did not witness and was not told.</li>
+                        <li><strong>Judge stability</strong> is the judge's 1 to 5 score for how well a character keeps
+                            its own voice and personality.</li>
+                        <li><strong>Inter-character separation</strong> is an embedding distance between different
+                            characters' lines, so higher means the voices are further apart.</li>
+                        <li>The <em>canon contradiction rate</em> (the share of lines that contradict established story
+                            facts) was 0% in every run across all models and variants (0 of 1,452 lines), so it is not
+                            shown in the table. A second judge flagged 5.8% of those lines as contradictions, which
+                            suggests the primary check under-detects them; I treat contradiction as unmeasured rather
+                            than absent. All results are weighted by line count across runs.</li>
+                    </ul>
+                    <figure class="tbl" id="table-6">
+                        <figcaption>Table 6. Several characters on one director, by variant (small Gemma 4 model, four
+                            chapters, 12 runs per variant, line-weighted).</figcaption>
+                        <div class="frame bracketed">
+                            <div class="tbl-scroll" tabindex="0" role="region"
+                                aria-label="Table 6. Several characters on one director, by variant (small Gemma 4 model, four chapters, 12 runs per variant, line-weighted).">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Variant</th>
+                                            <th>Knowledge leak rate</th>
+                                            <th>Judge stability (1 to 5)</th>
+                                            <th>Inter-character separation</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Baseline</td>
+                                            <td>0.321</td>
+                                            <td>3.96</td>
+                                            <td>0.124</td>
+                                        </tr>
+                                        <tr>
+                                            <td>A (identity core)</td>
+                                            <td>0.303</td>
+                                            <td>3.90</td>
+                                            <td>0.164</td>
+                                        </tr>
+                                        <tr>
+                                            <td>A+B (plus memory partition)</td>
+                                            <td>0.042</td>
+                                            <td>3.93</td>
+                                            <td>0.420</td>
+                                        </tr>
+                                        <tr>
+                                            <td>A+B+C (plus grounding check)</td>
+                                            <td>0.021</td>
+                                            <td>3.92</td>
+                                            <td>0.422</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </figure>
+                    <p><strong>Memory partitioning produced the most significant performance improvements in my
+                            multi-character setup.</strong></p>
+                    <ul>
+                        <li><strong>Knowledge Leak Reduction:</strong> Adding memory partitioning cut the knowledge leak
+                            rate from 0.303 to 0.042, about 7.6 times fewer leaks than the baseline's 0.321 (about 15
+                            times fewer, 0.021, once the grounding check is added).</li>
+                        <li><strong>Inter-Character Separation:</strong> Partitioning raised inter-character separation
+                            from 0.164 to 0.420, about 3.4 times the baseline's 0.124.</li>
+                        <li><strong>Identity Core Impact:</strong> The identity core on its own barely changed anything:
+                            leaks fell slightly from 0.321 to 0.303, while separation rose only a little.</li>
+                        <li><strong>Grounding Check:</strong> The grounding check halved the remaining leaks from 0.042
+                            to 0.021 from a small base, though it did not alter separation.</li>
+                        <li><strong>Judge Stability and Canon Metrics:</strong> Judged stability remained flat across
+                            all four variants between 3.90 and 3.96 - which I interpret as the judge scale being too
+                            coarse or saturated rather than an absence of voice changes, given the large shift in
+                            separation. Canon contradiction rate registered at 0% across all arms, failing to
+                            differentiate the variants.</li>
+                    </ul>
+                    <p><strong>Comparing partitioned memory against per-character fine-tuning highlighted key trade-offs
+                            in model behavior.</strong></p>
+                    <ul>
+                        <li><strong>Fine-Tuned Adapter Baseline:</strong> I trained a fine-tuned LoRA adapter per
+                            character on 8B-class base models with no memory across three chapters, yielding a leak rate
+                            of 0.062 and separation of 0.444.</li>
+                        <li><strong>Small Base Model Parity:</strong> The small base model using partitioned memory
+                            matched the fine-tuned adapters on separation (0.420 vs. 0.444) while leaking less (0.042,
+                            or 0.021 with grounding, vs. 0.062).</li>
+                        <li><strong>Adapter Overlays:</strong> Adding identity cores, partitions, or grounding checks on
+                            top of fine-tuned adapters unexpectedly raised leak rates to between 0.13 and 0.20, an
+                            effect I don't yet have an explanation for.</li>
+                    </ul>
+                    <p><strong>Preliminary evaluations on larger models indicate similar positive trends when applying
+                            memory partitions.</strong></p>
+                    <ul>
+                        <li><strong>MoE Leak Reduction:</strong> A 26B mixture-of-experts director tested on a single
+                            chapter saw its leak rate fall from 0.40 at baseline down to 0.045 with partitioning
+                            enabled.</li>
+                        <li><strong>Directional Consistency:</strong> While this aligns with findings from the smaller
+                            model, I treat these 26B findings as preliminary due to the single-chapter scope and low run
+                            count (I only wrote one chapter of my story so far and I have a lot more important things to
+                            do other than writing new chapters just for testing - as attractive and peaceful as it
+                            sounds).</li>
+                    </ul>
+                    <p><strong>My primary takeaway is that information access is fundamentally a memory management
+                            problem best solved outside model weights.</strong></p>
+                    <ul>
+                        <li><strong>Harness-Level Resolution:</strong> Memory partitioning resolves what characters know
+                            and keeps voices distinct without requiring weight modification, supporting the principle of
+                            acting larger through the harness first.</li>
+                        <li><strong>Methodological Caveats:</strong> These findings are limited by small sample sizes,
+                            reliance on a single story/judge, and incomplete chapter coverage in the adapter and 26B
+                            model test arms.</li>
+                    </ul>
+                </section>
+                <section aria-labelledby="discussion">
+                    <p class="eyebrow hud" aria-hidden="true">07 · Discussion</p>
+                    <h2 id="discussion"><a class="anchor" href="#discussion"
+                            aria-label="Link to this section">#</a>Discussion</h2>
+                    <h3 id="what-the-evidence-suggests"><a class="anchor" href="#what-the-evidence-suggests"
+                            aria-label="Link to this section">#</a>What the Evidence Suggests</h3>
+                    <ul>
+                        <li><strong>Tiering is viable.</strong> A hot/cold store with segment routing and stale
+                            exclusion reproduced flat recall on this workload, opened about 75 times faster and used
+                            about a quarter of the bytes.</li>
+                        <li><strong>Exact pointers remove a class of cost.</strong> Writing each pruned body once, keyed
+                            by content, removed the repeated writes entirely.</li>
+                        <li><strong>Chunk size is a latency decision.</strong> Time to first token is close to linear in
+                            chunk size on this hardware, and the probe makes the choice automatic.</li>
+                        <li><strong>Partitioned memory keeps characters apart.</strong> Giving each character its own
+                            memory partition cut knowledge leaks about 7.6 times (about 15 times with the grounding
+                            check) and raised voice separation about 3.4 times. A small base model with partitioned
+                            memory matched per-character fine-tuned adapters on separation and leaked less.</li>
+                    </ul>
+                    <h3 id="known-caveats"><a class="anchor" href="#known-caveats"
+                            aria-label="Link to this section">#</a>Known Caveats</h3>
+                    <ul>
+                        <li><strong>Proof-of-Concept.</strong> Given that these results stem from a single
+                            implementation and environment, they should be viewed as a proof-of-concept rather than a
+                            generalized or broad-scale benchmark.</li>
+                        <li><strong>Small N.</strong> 48 probes per trial, and the second trial covers only about two
+                            days of history. Differences in the third decimal place are not meaningful.</li>
+                        <li><strong>Synthetic probes.</strong> The probes are built from the records' own topic, tag and
+                            keyword text. That favours lexical retrieval and does not model real user questions.</li>
+                        <li><strong>Overlap is a proxy.</strong> The evaluation measures agreement with the flat store,
+                            not answer quality. I assumed the flat store is the right reference, and it may not be.</li>
+                        <li><strong>Simulation and defaults.</strong> The hot-cap trial simulated cap placement and used
+                            default thresholds and an in-memory backend for the hot tier and catalog, so its open times
+                            are a floor. I did not measure network latency for query embeddings.</li>
+                        <li><strong>One story, one judge.</strong> The multi-character experiment used one story, one
+                            judge model and few runs per arm. The comparison arms were thinner than the small-model arm:
+                            the adapter arm covered three of the four chapters, not every adapter variant got all three
+                            seeds, and the 26B arm covered one chapter. The judge's stability scores did not separate
+                            the variants, so that measure may be saturated.</li>
+                    </ul>
+                    <h3 id="negative-and-inconclusive-results"><a class="anchor"
+                            href="#negative-and-inconclusive-results" aria-label="Link to this section">#</a>Negative
+                        and Inconclusive Results</h3>
+                    <ul>
+                        <li><strong>No task-success measurement.</strong> I found no end-to-end measure of whether the
+                            agent answered better with METAMEM in the prototype's records. My claims about answer
+                            quality are design arguments, not results. The multi-character experiment measures behaviour
+                            on one narrow task, but it is not a task-success benchmark either.</li>
+                        <li><strong>Initial tiered runs failed the gates.</strong> The first configuration with a
+                            sufficient cache failed the lexical, dense and floor gates (0.940, 0.800, one crossing), and
+                            the default configuration thrashed. The final configuration passed only after I fixed two
+                            defects (stale records in statistics, nondeterministic tie order).</li>
+                        <li><strong>Residual dense overlap.</strong> Dense overlap stopped at 0.985 and I can't explain
+                            the remainder.</li>
+                        <li><strong>Hot cap not yet adopted.</strong> An 8 MiB hot tier loses most recall without
+                            routing, and I had to repeat the cap trial with routing before I considered the tiered store
+                            ready. The right hot-tier size is still open.</li>
+                        <li><strong>Working-set rule trades tokens for fewer calls.</strong> It increases request size,
+                            and the best setting depends on the session, so it is not a free improvement.</li>
+                        <li><strong>The identity core alone did little.</strong> Re-asserting a frozen identity on every
+                            turn barely moved leaks or separation in the multi-character experiment. I expected it to
+                            fix voice drift, and on these measures it did not.</li>
+                        <li><strong>Memory on top of fine-tuned adapters made leaks worse.</strong> Adding the identity
+                            core, the partition or the grounding check to per-character adapters raised the leak rate
+                            from 0.062 to between 0.13 and 0.20, and I can't explain that yet.</li>
+                        <li><strong>Re-learning a document duplicates it.</strong> Learning the same document a second
+                            time stores a second copy instead of replacing the first.</li>
+                    </ul>
+                </section>
+                <section aria-labelledby="conclusion">
+                    <p class="eyebrow hud" aria-hidden="true">08 · Conclusion</p>
+                    <h2 id="conclusion"><a class="anchor" href="#conclusion"
+                            aria-label="Link to this section">#</a>Conclusion</h2>
+                    <p>METAMEM treats the context window as a step size over an unbounded memory, and I think a few
+                        rules are what make that workable: store whole, leave a pointer at every cut, resolve exact
+                        pointers before similarity, and recall into the prompt. The prototype shows that the storage
+                        side can scale (a tiered store matching flat recall at a fraction of the open time and size),
+                        that pointers can remove write amplification, and that large inputs can be traversed without a
+                        long silent stall. It does not yet show that agents answer better. That is a gap which I
+                        acknowledge. I personally believe that how well an agent answers is based on the model and
+                        strongly influenced by, but not limited to, the number of parameters. The multi-character
+                        experiment is a narrow step toward closing it. Partitioning memory by point of view changed what
+                        a small model's characters knew and how distinct they sounded, far more than an identity prompt
+                        did, and about as much as fine-tuning did. I believe this is the first step of many for
+                        democratizing AI and making small open-weight models more useful to more people.</p>
+                </section>
 
-</article>
-<footer class="foot hud">
-<a href="../">← All articles</a>
-<a href="#top">Back to top ↑</a>
-</footer>
-</main>
-</div>
+            </article>
+            <footer class="foot hud">
+                <a href="../">← All articles</a>
+                <a href="#top">Back to top ↑</a>
+            </footer>
+        </main>
+    </div>
 </body>
+
 </html>
