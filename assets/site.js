@@ -1,4 +1,4 @@
-// Reading progress, active TOC lock-on, smooth mobile contents, hero floor grid.
+// Reading progress, active TOC lock-on, smooth mobile contents, header art is static.
 (function () {
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -82,87 +82,4 @@
     });
   }
 
-  // Hero: faint perspective floor grid with a few drifting motes.
-  var canvas = document.querySelector(".hero-grid");
-  if (!canvas || !canvas.getContext) return;
-  var ctx = canvas.getContext("2d");
-  var w = 0, h = 0, dpr = 1, t = 0, last = 0, running = false, visible = true;
-  var motes = [];
-  for (var m = 0; m < 22; m++) {
-    motes.push({ x: Math.random(), y: Math.random(), s: 0.2 + Math.random() * 0.8, p: Math.random() * 6.28 });
-  }
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    w = canvas.clientWidth;
-    h = canvas.clientHeight;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw();
-  }
-  function draw() {
-    ctx.clearRect(0, 0, w, h);
-    var horizon = h * 0.42, cx = w * 0.62;
-    var floor = h - horizon;
-    // Radiating lines toward the vanishing point.
-    ctx.lineWidth = 1;
-    for (var i = -14; i <= 14; i++) {
-      var xb = cx + i * (w / 9);
-      var g = ctx.createLinearGradient(0, horizon, 0, h);
-      g.addColorStop(0, "rgba(0,229,255,0)");
-      g.addColorStop(1, "rgba(0,229,255,0.16)");
-      ctx.strokeStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(cx + i * 6, horizon);
-      ctx.lineTo(xb, h);
-      ctx.stroke();
-    }
-    // Horizontal rows scrolling toward the viewer.
-    var phase = (t * 0.00012) % 1;
-    for (var r = 0; r < 12; r++) {
-      var z = (r + phase) / 12;
-      var y = horizon + floor * z * z;
-      ctx.strokeStyle = "rgba(0,229,255," + (0.02 + 0.14 * z * z).toFixed(3) + ")";
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-    // Motes.
-    for (var k = 0; k < motes.length; k++) {
-      var o = motes[k];
-      var my = (o.y - t * 0.000015 * o.s + 1) % 1;
-      var a = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(o.p + t * 0.001 * o.s));
-      ctx.fillStyle = "rgba(143,233,255," + a.toFixed(3) + ")";
-      ctx.fillRect(o.x * w, my * h * 0.9, 1.5, 1.5);
-    }
-  }
-  function frame(now) {
-    if (!running) return;
-    if (last) t += Math.min(now - last, 50);
-    last = now;
-    draw();
-    window.requestAnimationFrame(frame);
-  }
-  function sync() {
-    var should = visible && !document.hidden && !reduced.matches;
-    if (should && !running) {
-      running = true;
-      last = 0;
-      window.requestAnimationFrame(frame);
-    } else if (!should) {
-      running = false;
-    }
-  }
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(function (entries) {
-      visible = entries[0].isIntersecting;
-      sync();
-    }).observe(canvas);
-  }
-  document.addEventListener("visibilitychange", sync);
-  if (reduced.addEventListener) reduced.addEventListener("change", function () { sync(); draw(); });
-  window.addEventListener("resize", resize);
-  resize();
-  sync();
 })();

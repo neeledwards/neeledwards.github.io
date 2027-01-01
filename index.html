@@ -12,9 +12,15 @@
 <meta property="og:title" content="METAMEM: How I Gave My Agent Unbounded Memory">
 <meta property="og:description" content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
 <meta property="article:author" content="Nethaneel Edwards">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://neeledwards.github.io/assets/header-1792.jpg">
+<meta property="og:image:width" content="1792">
+<meta property="og:image:height" content="1008">
+<meta property="og:image:alt" content="A glowing blue network of neurons shaped like a brain, its threads reaching out across a starfield to bright gold nodes.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="METAMEM: How I Gave My Agent Unbounded Memory">
 <meta name="twitter:description" content="METAMEM treats the context window as a step size over an unbounded memory, and I think a few rules are what make that workable: store whole, leave a pointer at every cut, resolve exact pointers before similarity, and recall into the prompt.">
+<meta name="twitter:image" content="https://neeledwards.github.io/assets/header-1792.jpg">
+<meta name="twitter:image:alt" content="A glowing blue network of neurons shaped like a brain, its threads reaching out across a starfield to bright gold nodes.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
@@ -33,10 +39,17 @@
 <main id="top">
 <header class="hero">
 <div class="hero-card bracketed">
-<canvas class="hero-grid" aria-hidden="true"></canvas>
+<figure class="hero-art">
+<picture>
+<source type="image/webp" srcset="assets/header-1024.webp 1024w, assets/header-1792.webp 1792w" sizes="(min-width: 1100px) 780px, 100vw">
+<img src="assets/header-1792.jpg" srcset="assets/header-1024.jpg 1024w, assets/header-1792.jpg 1792w" sizes="(min-width: 1100px) 780px, 100vw" width="1792" height="1008" alt="A glowing blue network of neurons shaped like a brain, its threads reaching out across a starfield to bright gold nodes." fetchpriority="high" decoding="async">
+</picture>
+</figure>
+<div class="hero-text">
 <p class="hud meta"><span class="who"><em>Author: Nethaneel Edwards</em></span><span class="stats">35 min read · 8 sections</span></p>
 <h1 id="title">METAMEM: How I Gave My Agent Unbounded Memory</h1>
 <blockquote class="epigraph"><p><em>&quot;Be vewy, vewy quiet, I'm hunting wabbits.&quot; - Elmer Fudd</em></p></blockquote>
+</div>
 </div>
 </header>
 <details class="toc-mobile">
